@@ -87,7 +87,10 @@ const CHEST_CARDS = [
   { text: "Спечели кварталния турнир по табла. Получаваш 100€.", action: "money", amount: 100 },
   { text: "Домоуправителят събра извънредна такса. Плати 50€.", action: "money", amount: -50 },
   { text: "Отиди в затвора директно.", action: "jail" },
-  { text: "Получаваш карта „Изход от затвора“.", action: "jailCard" }
+  { text: "Получаваш карта „Изход от затвора“.", action: "jailCard" },
+  { text: "Продаде стария диван на съседа. Получаваш 80€.", action: "money", amount: 80 },
+  { text: "Асансьорът пак се развали. Плати 45€ за ремонта.", action: "money", amount: -45 },
+  { text: "Кварталният магазин ти върна депозит. Получаваш 60€.", action: "money", amount: 60 }
 ];
 
 const PIECE_CONFIG = [
@@ -98,6 +101,21 @@ const PIECE_CONFIG = [
 ];
 
 const rooms = {};
+const roomDecks = new WeakMap();
+function shuffledDeck(cards) {
+  const deck = [...cards];
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+function drawCard(room, type) {
+  if (!roomDecks.has(room)) roomDecks.set(room, {chance: [], chest: []});
+  const decks = roomDecks.get(room);
+  if (!decks[type].length) decks[type] = shuffledDeck(type === 'chance' ? CHANCE_CARDS : CHEST_CARDS);
+  return decks[type].pop();
+}
 
 function publicRoomState(room) {
   return {
@@ -232,8 +250,7 @@ function resolveTileLanding(room, player, diceTotal) {
   }
 
   if (tile.type === "chance" || tile.type === "chest") {
-    const deck = tile.type === "chance" ? CHANCE_CARDS : CHEST_CARDS;
-    const card = deck[Math.floor(Math.random() * deck.length)];
+    const card = drawCard(room, tile.type);
     room.lastCard = {seq:room.rollSeq,title:tile.name,text:card.text,amount:card.action==='money'?card.amount:card.passStart?200:null,icon: /куче/i.test(card.text)?'🐕':/курва/i.test(card.text)?'💋':/баба/i.test(card.text)?'👵':/полици|затвора/i.test(card.text)?'🚔':/Rolex/i.test(card.text)?'⌚':/дискотек|парти/i.test(card.text)?'🍾':/такси/i.test(card.text)?'🚕':/адвокат/i.test(card.text)?'⚖️':/яке/i.test(card.text)?'🧥':card.action==='moveTo'?'🏁':card.action==='moveBack'?'🔙':card.amount<0?'💸':'💰'};
     room.logs.push(`🃏 [${tile.name}] ${player.piece} ${player.name}: ${card.text}`);
 
@@ -428,7 +445,7 @@ io.on("connection", (socket) => {
     player.diceTotal = total;
     room.lastRoll = {
       dice: [d1, d2], total, playerId: player.id,
-      playerName: player.name, piece: player.piece, seq: room.rollSeq, path: []
+      playerName: player.name, piece: player.piece, seq: room.rollSeq, from: player.pos, path: []
     };
 
     if (player.inJail) {
