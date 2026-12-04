@@ -5,6 +5,7 @@ const PIECES=['🥷','🕶️','💀','👑'];
 const ICON={start:'➡️',chance:'❓',chest:'📦',tax:'💸',jail_visit:'⛓️',parking:'🏚️',go_to_jail:'🚔',utility:'💡'};
 const ANG={1:[0,0],2:[0,-90],3:[-90,0],4:[90,0],5:[0,90],6:[0,180]};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let animationEpoch=0;
 let rollQueue=[], S=null,me=null,piece=PIECES[0],shown={},lastSeq=-1,cardSeen=-1,busy=false,spin=0,modalFn=null,shownMoney={};
 
 /* ---------- вход ---------- */
@@ -60,16 +61,20 @@ function setDice(vals,animate){
     if(animate)spin+=720;c.style.transition=animate?'':'none';
     c.style.transform=`rotateX(${x+spin}deg) rotateY(${y+spin}deg)`})}
 async function animateRoll(r){
-  busy=true;shown[r.playerId]=r.from;renderTokens();$('#hint').textContent='🎲 Зарът се върти...';sound('dice');setDice(r.dice,true);await sleep(1200);
-  for(const st of r.path||[]){shown[r.playerId]=st.pos;renderBoard();sound('step');await sleep(st.jump?400:220)}
-  delete shown[r.playerId];for(const tr of r.rentTransfers||[]) {transfer(tr);await sleep(850)}busy=false;if(rollQueue.length){animateRoll(rollQueue.shift());}renderAll();
+  const epoch=animationEpoch;busy=true;shown[r.playerId]=r.from;renderTokens();$('#hint').textContent='🎲 Зарът се върти...';sound('dice');setDice(r.dice,true);await sleep(1200);if(epoch!==animationEpoch)return;
+  for(const st of r.path||[]){shown[r.playerId]=st.pos;renderBoard();sound('step');await sleep(st.jump?400:220);if(epoch!==animationEpoch)return;}
+  delete shown[r.playerId];for(const tr of r.rentTransfers||[]) {transfer(tr);await sleep(850);if(epoch!==animationEpoch)return;}busy=false;if(rollQueue.length){animateRoll(rollQueue.shift());}renderAll();
 }
 function showCard(){
   const c=S.lastCard;if(busy||!c||c.seq!==S.rollSeq||c.seq===cardSeen)return;cardSeen=c.seq;sound('card');
   const b=$('#cardbox');b.hidden=false;b.innerHTML=`<b>${esc(c.title)}</b><div>${c.icon||''} ${esc(c.text)}</div>`+(c.amount?`<div class="am">${c.amount>0?'+':''}${c.amount}€</div>`:'');
   clearTimeout(b.h);b.h=setTimeout(()=>b.hidden=true,5500);b.onclick=()=>b.hidden=true;
 }
+function resetRound(){animationEpoch++;rollQueue=[];busy=false;shown={};shownMoney={};lastSeq=-1;cardSeen=-1;rollPending=false;clearTimeout(rollTimer);moneyAnimations.forEach(cancelAnimationFrame);moneyAnimations.clear();closeModal();$('#cardbox').hidden=true;clearTimeout($('#cardbox').h);document.querySelectorAll('.rent-fx,.tok').forEach(e=>e.remove());setDice([1,1],false);}
+socket.on('leftRoom',()=>{resetRound();S=null;me=null;delete localStorage.mt;delete localStorage.mr;$('#room').value='';$('#game').hidden=true;$('#join').hidden=false;$('#room').focus();});
 socket.on('updateState',s=>{
+  if($('#game').hidden)return;
+  if(S&&S.round!==s.round){resetRound();S=null;}
   const previous=S;const first=!S;S=s;
   if(previous){for(const p of s.players){const old=previous.players.find(x=>x.id===p.id);if(old&&shownMoney[p.id]===undefined)shownMoney[p.id]=old.money;}if(s.board.some((t,i)=>t.owner&&t.owner!==previous.board[i]?.owner))sound('buy');}me=s.players.find(p=>p.id===socket.id);
   if(first){buildBoard();lastSeq=s.lastRoll?.seq??0;cardSeen=s.lastCard?.seq??-1;if(s.lastRoll)setDice(s.lastRoll.dice,false)}
@@ -97,7 +102,7 @@ function sound(kind){if(!soundOn||!audio||audio.state!=='running')return;const n
 function syncSound(){const b=$('#sound');b.textContent=soundOn?'🔊':'🔇';b.setAttribute('aria-pressed',String(soundOn))}syncSound();$('#sound').onclick=()=>{soundOn=!soundOn;localStorage.monopolySound=soundOn?'on':'off';syncSound();if(soundOn){unlockAudio();sound('buy')}};
 function transfer(tr){const find=id=>[...document.querySelectorAll('.mn')].find(e=>e.dataset.id===id);const a=find(tr.from),b=find(tr.to);sound('rent');if(!a||!b)return;const ar=a.getBoundingClientRect(),br=b.getBoundingClientRect();const point=r=>[r.left+r.width/2,r.top+r.height/2];const [x,y]=point(ar),[u,v]=point(br);function effect(text,cls,px,py,dx,dy){const e=document.createElement('div');e.className='rent-fx '+cls;e.textContent=text;e.style.left=px+'px';e.style.top=py+'px';document.body.appendChild(e);const anim=e.animate([{transform:'translate(-50%,-50%)',opacity:1},{transform:`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`,opacity:0}],{duration:800,easing:'ease-out'});anim.onfinish=()=>e.remove();setTimeout(()=>e.remove(),1000)}effect('−'+tr.amount+'€','loss',x,y,0,38);effect('+'+tr.amount+'€','gain',u,v,0,38);effect('💸 '+tr.amount+'€','flight',x,y,u-x,v-y);}
 let rollPending=false, rollTimer;
-function canRoll(){return !!(S&&me&&socket.connected&&!busy&&!rollPending&&!S.auction&&!S.pendingTrade&&S.players[S.turnIndex]?.id===socket.id&&!me.hasRolled&&!me.pendingBuyDecision)}
+function canRoll(){return !!(S&&!S.winner&&me&&socket.connected&&!busy&&!rollPending&&!S.auction&&!S.pendingTrade&&S.players[S.turnIndex]?.id===socket.id&&!me.hasRolled&&!me.pendingBuyDecision)}
 function syncDice(){const ok=canRoll();$('#dice').setAttribute('aria-disabled',String(!ok));const b=$('#actions [data-roll]');if(b)b.disabled=!ok;}
 function requestRoll(){if(!canRoll())return;rollPending=true;syncDice();socket.emit('rollDice');clearTimeout(rollTimer);rollTimer=setTimeout(()=>{rollPending=false;syncDice()},2500)}
 $('#dice').onclick=requestRoll;
@@ -109,7 +114,8 @@ const E=(ev,...a)=>ev==='rollDice'?requestRoll:()=>socket.emit(ev,...a);
 function renderActions(){
   const A=$('#actions'),cur=S.players[S.turnIndex],mine=cur&&cur.id===socket.id,a=S.auction,tr=S.pendingTrade;let h='',binds=[];
   const btn=(label,ev,args=[],cls='',dis=false)=>{binds.push(E(ev,...args));return `<button ${ev==='rollDice'?'data-roll':''} class="${cls}" ${dis?'disabled':''}>${label}</button>`};
-  if(busy){h='<h4>🎲 Изчакване на движението…</h4>';}else if(a){const inn=me&&a.activeBidders.includes(me.id);
+  $('[data-t=new]').hidden=!(S.winner&&S.players[0]?.id===socket.id);
+  if(S.winner){h=`<h4>🏆 Победител: ${esc(S.winner)}</h4><div>Победителят може да започне реванш.</div>`;}else if(!me){h='<h4>Наблюдаваш играта до реванша.</h4>';}else if(busy){h='<h4>🎲 Изчакване на движението…</h4>';}else if(a){const inn=me&&a.activeBidders.includes(me.id);
     h=`<h4>🔨 Търг: ${esc(a.tileName)}</h4><div class="muted">Най-висока оферта: ${a.highestBid?a.highestBid+'€ — '+esc(a.highestBidderName):'няма'}</div>`+
       (inn?`<div class="row">${[10,50,100].map(n=>btn('+'+n+'€','placeBid',[n],'gold')).join('')}${btn('Пас','passAuction',[],'',a.highestBidderId===me.id)}</div>`:'<div class="muted">Ти не участваш в търга.</div>');
   }else if(tr){
@@ -155,4 +161,4 @@ function tradeModal(){
   const fill=()=>$('#tr').innerHTML=opt(S.board.filter(t=>t.owner===$('#tp').value&&!t.houses));fill();$('#tp').onchange=fill;
   $('#send').onclick=()=>{socket.emit('proposeTrade',{toPlayerId:$('#tp').value,offeredTileId:$('#to').value,requestedTileId:$('#tr').value,offeredCash:+$('#oc').value,requestedCash:+$('#rc').value});closeModal()}}
 $('#tools').onclick=e=>{const t=e.target.dataset.t;if(!S||!t)return;
-  if(t==='props')propsModal();else if(t==='trade')tradeModal();else if(confirm('Сигурен ли си, че обявяваш фалит?'))socket.emit('declareBankruptcy')};
+  if(t==='leave'){if(confirm('Напускаш стаята и губиш имотите си. Сигурен ли си?'))socket.emit('leaveRoom');return;}if(t==='new'){if(confirm('Започва нова партия със същите играчи?'))socket.emit('newGame');return;}if(!me||S.winner)return;if(t==='props')propsModal();else if(t==='trade')tradeModal();else if(t==='bank'&&confirm('Сигурен ли си, че обявяваш фалит?'))socket.emit('declareBankruptcy')};
