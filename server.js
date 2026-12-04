@@ -175,6 +175,9 @@ function payMoney(room, fromPlayer, toPlayer, amount, reason) {
   fromPlayer.money -= amount;
   if (toPlayer) {
     toPlayer.money += amount;
+    if (reason.startsWith("наем за ") && room.lastRoll) {
+      (room.lastRoll.rentTransfers ||= []).push({from:fromPlayer.id,to:toPlayer.id,amount,reason});
+    }
     room.logs.push(`💸 ${fromPlayer.piece} ${fromPlayer.name} плати ${amount}€ на ${toPlayer.piece} ${toPlayer.name} (${reason}).`);
   } else {
     room.logs.push(`🏦 ${fromPlayer.piece} ${fromPlayer.name} плати ${amount}€ (${reason}).`);
