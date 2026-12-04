@@ -2,38 +2,88 @@
 <html lang="bg">
 <head>
   <meta charset="UTF-8">
-  <title>Монополи Мултиплейър – Пълна версия</title>
+  <title>Монополи Мултиплейър</title>
   <style>
     * { box-sizing: border-box; }
     body { font-family: 'Segoe UI', sans-serif; background: #141a1f; color: #f5f6fa; margin: 0; padding: 14px; }
-    #login { max-width: 400px; margin: 70px auto; background: #1f2833; padding: 28px; border-radius: 12px; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+    #login { max-width: 430px; margin: 60px auto; background: #1f2833; padding: 28px; border-radius: 12px; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
     input, select, button { padding: 9px 12px; margin: 4px 0; border-radius: 6px; border: none; font-size: 14px; }
     input, select { background: #141a1f; color: #fff; border: 1px solid #354252; width: 100%; }
     button { background: #00a8ff; color: #fff; font-weight: 600; cursor: pointer; transition: 0.15s; }
     button:hover:not(:disabled) { filter: brightness(1.1); }
-    button:disabled { background: #4b5563; cursor: not-allowed; opacity: 0.7; }
+    button:disabled { background: #4b5563; cursor: not-allowed; opacity: 0.65; }
     button.danger { background: #e74c3c; }
     button.success { background: #2ecc71; color: #111; }
     button.warn { background: #f39c12; color: #111; }
 
-    #game { display: none; max-width: 1440px; margin: 0 auto; gap: 16px; align-items: flex-start; }
-    .board-grid { display: grid; grid-template-columns: repeat(11, minmax(86px, 1fr)); gap: 4px; flex: 2.3; background: #0d1216; padding: 8px; border-radius: 10px; }
-    .tile { background: #1f2833; border-radius: 5px; padding: 5px; min-height: 78px; display: flex; flex-direction: column; justify-content: space-between; border: 2px solid #2c3a47; font-size: 11px; position: relative; }
-    .tile.selected { outline: 2px solid #fbc531; }
+    .piece-picker-label { font-size: 13px; color: #cbd5e1; margin-top: 10px; margin-bottom: 6px; text-align: left; }
+    .piece-picker { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
+    .piece-option {
+      background: #141a1f; color: #f8fafc; border: 2px solid #354252;
+      border-radius: 8px; padding: 9px 10px; display: flex; align-items: center; gap: 8px;
+      font-size: 13px; font-weight: 600; margin: 0;
+    }
+    .piece-option .icon { font-size: 20px; line-height: 1; }
+    .piece-option.selected { border-color: #fbc531; background: #273444; box-shadow: 0 0 0 1px #fbc531; }
+
+    #game { display: none; max-width: 1460px; margin: 0 auto; gap: 16px; align-items: flex-start; }
+    .board-grid { display: grid; grid-template-columns: repeat(11, minmax(88px, 1fr)); gap: 4px; flex: 2.35; background: #0d1216; padding: 8px; border-radius: 10px; }
+    .tile { background: #1f2833; border-radius: 6px; padding: 5px; min-height: 82px; display: flex; flex-direction: column; justify-content: space-between; border: 2px solid #2c3a47; font-size: 11px; position: relative; }
     .tile.mortgaged { opacity: 0.55; }
     .bar { height: 7px; border-radius: 3px; margin-bottom: 3px; }
+    .owner-badge { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; color: #111; margin-bottom: 3px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .tile-name { font-weight: 700; line-height: 1.15; }
     .tile-meta { font-size: 10px; color: #b2bec3; }
     .buildings { font-size: 11px; letter-spacing: 1px; }
-    .tokens { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
-    .token { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #fff; }
-    .center-panel { grid-column: 2 / 11; grid-row: 2 / 11; background: #18222d; border-radius: 8px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; }
+
+    .tokens { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; align-items: center; }
+    .piece-token {
+      width: 26px; height: 26px; border-radius: 50%;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 15px; line-height: 1;
+      border: 2px solid #fff;
+      box-shadow: 0 3px 6px rgba(0,0,0,0.65);
+    }
+
+    .center-panel {
+      grid-column: 2 / 11; grid-row: 2 / 11;
+      background: radial-gradient(circle at top, #1f2d3d 0%, #151e28 100%);
+      border-radius: 8px; padding: 18px;
+      display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+      border: 1px solid #2b3a4a;
+    }
+    .dice-stage { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: auto 0; }
+    .dice-row { display: flex; gap: 18px; align-items: center; }
+    .die {
+      width: 66px; height: 66px; border-radius: 12px;
+      background: #f8fafc; color: #0f172a;
+      display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+      padding: 8px; gap: 2px;
+      box-shadow: 0 8px 18px rgba(0,0,0,0.45), inset 0 -3px 0 #cbd5e1;
+      border: 2px solid #e2e8f0;
+    }
+    .die.rolling { animation: diceRoll 0.45s ease-in-out infinite; }
+    @keyframes diceRoll {
+      0% { transform: rotate(0deg) scale(1); }
+      25% { transform: rotate(-16deg) scale(1.1) translateY(-6px); }
+      50% { transform: rotate(14deg) scale(1.06) translateY(-2px); }
+      75% { transform: rotate(-10deg) scale(1.1) translateY(-6px); }
+      100% { transform: rotate(0deg) scale(1); }
+    }
+    .pip { width: 10px; height: 10px; border-radius: 50%; background: #0f172a; margin: auto; }
+    .pip.hidden { visibility: hidden; }
+    .dice-summary { font-size: 15px; font-weight: 700; color: #fbc531; }
+
+    .auction-box { width: 100%; max-width: 540px; background: #231909; border: 2px solid #f39c12; border-radius: 10px; padding: 14px; text-align: center; box-shadow: 0 4px 20px rgba(243,156,18,0.25); }
+    .auction-box h3 { margin: 0 0 6px 0; color: #fbc531; font-size: 17px; }
+    .auction-btns { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 
     .sidebar { flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 340px; }
     .card { background: #1f2833; padding: 14px; border-radius: 10px; }
     .card h4 { margin: 0 0 8px 0; font-size: 14px; color: #fbc531; }
     .player-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 9px; border-radius: 6px; background: #141a1f; margin-bottom: 6px; font-size: 13px; }
     .player-row.active { border: 1.5px solid #fbc531; }
+    .player-badge-sm { font-size: 16px; margin-right: 4px; }
     .actions-row { display: flex; flex-wrap: wrap; gap: 6px; }
     .actions-row button { flex: 1 1 auto; }
     .prop-item { display: flex; justify-content: space-between; align-items: center; gap: 6px; background: #141a1f; padding: 6px 8px; border-radius: 6px; margin-bottom: 5px; font-size: 12px; }
@@ -49,7 +99,24 @@
     <h2>🎲 Монополи Онлайн</h2>
     <input id="playerName" placeholder="Твоето име">
     <input id="roomId" placeholder="Код на стая (напр. sofia4)">
-    <button style="width:100%; margin-top:10px;" onclick="join()">Влез в играта</button>
+
+    <div class="piece-picker-label">Избери фигурка:</div>
+    <div class="piece-picker" id="piecePicker">
+      <button type="button" class="piece-option selected" data-piece="🚗" onclick="pickPiece('🚗')">
+        <span class="icon">🚗</span><span>Кола</span>
+      </button>
+      <button type="button" class="piece-option" data-piece="🎩" onclick="pickPiece('🎩')">
+        <span class="icon">🎩</span><span>Цилиндър</span>
+      </button>
+      <button type="button" class="piece-option" data-piece="🐕" onclick="pickPiece('🐕')">
+        <span class="icon">🐕</span><span>Куче</span>
+      </button>
+      <button type="button" class="piece-option" data-piece="👑" onclick="pickPiece('👑')">
+        <span class="icon">👑</span><span>Корона</span>
+      </button>
+    </div>
+
+    <button style="width:100%; margin-top:6px;" onclick="join()">Влез в играта</button>
   </div>
 
   <div id="game">
@@ -60,12 +127,13 @@
         <h4>Стая: <span id="roomLabel"></span> | Ход: <span id="turnLabel">-</span></h4>
         <div id="playersList"></div>
         <div class="actions-row">
-          <button id="btnRoll" onclick="socket.emit('rollDice')">🎲 Хвърли зарове</button>
-          <button id="btnBuy" onclick="socket.emit('buyProperty')">🏠 Купи</button>
-          <button id="btnEnd" onclick="socket.emit('endTurn')">⏭️ Край на хода</button>
+          <button id="btnRoll" onclick="triggerRoll()">🎲 Хвърли зарове</button>
+          <button id="btnBuy" class="success" onclick="socket.emit('buyProperty')">🏠 Купи</button>
+          <button id="btnDecline" class="warn" onclick="socket.emit('declineProperty')">🔨 Откажи (Търг)</button>
         </div>
         <div class="actions-row" style="margin-top:6px;">
-          <button id="btnJailFine" class="warn" onclick="socket.emit('payJailFine')">💶 Глоба 50€ (Затвор)</button>
+          <button id="btnEnd" onclick="socket.emit('endTurn')">⏭️ Край на хода</button>
+          <button id="btnJailFine" class="warn" onclick="socket.emit('payJailFine')">💶 Глоба 50€</button>
           <button id="btnJailCard" class="success" onclick="socket.emit('useJailCard')">🃏 Карта затвор</button>
           <button class="danger" onclick="socket.emit('declareBankruptcy')">💀 Фалит</button>
         </div>
@@ -103,7 +171,57 @@
   <script>
     const socket = io();
     let myId = "";
-    let latestRoom = null;
+    let selectedPiece = "🚗";
+    let isRollingAnim = false;
+    let rollAnimTimer = null;
+    let animFace = [1, 1];
+
+    function pickPiece(piece) {
+      selectedPiece = piece;
+      document.querySelectorAll("#piecePicker .piece-option").forEach(btn => {
+        btn.classList.toggle("selected", btn.dataset.piece === piece);
+      });
+    }
+
+    const PIP_PATTERNS = {
+      1: [4],
+      2: [0, 8],
+      3: [0, 4, 8],
+      4: [0, 2, 6, 8],
+      5: [0, 2, 4, 6, 8],
+      6: [0, 2, 3, 5, 6, 8]
+    };
+
+    function renderDieHtml(value, rolling) {
+      const active = PIP_PATTERNS[value] || PIP_PATTERNS[1];
+      let pips = "";
+      for (let i = 0; i < 9; i++) {
+        pips += `<div class="pip ${active.includes(i) ? "" : "hidden"}"></div>`;
+      }
+      return `<div class="die ${rolling ? "rolling" : ""}">${pips}</div>`;
+    }
+
+    function triggerRoll() {
+      isRollingAnim = true;
+      clearInterval(rollAnimTimer);
+      rollAnimTimer = setInterval(() => {
+        animFace = [
+          Math.floor(Math.random() * 6) + 1,
+          Math.floor(Math.random() * 6) + 1
+        ];
+        const stage = document.getElementById("diceFacesMount");
+        if (stage) {
+          stage.innerHTML = renderDieHtml(animFace[0], true) + renderDieHtml(animFace[1], true);
+        }
+      }, 75);
+
+      setTimeout(() => {
+        isRollingAnim = false;
+        clearInterval(rollAnimTimer);
+      }, 550);
+
+      socket.emit("rollDice");
+    }
 
     socket.on("connect", () => { myId = socket.id; });
     socket.on("errorMsg", msg => alert(msg));
@@ -111,16 +229,16 @@
     function join() {
       socket.emit("joinRoom", {
         playerName: document.getElementById("playerName").value,
-        roomId: document.getElementById("roomId").value
+        roomId: document.getElementById("roomId").value,
+        selectedPiece
       });
     }
 
-    // Преобразува индекс 0..39 по периметъра на 11x11 дъска (row 1..11, col 1..11)
     function indexToGridPos(idx) {
-      if (idx <= 10) return { row: 11, col: 11 - idx };         // Долен ред: 0 (долу вдясно) -> 10 (долу вляво)
-      if (idx <= 20) return { row: 11 - (idx - 10), col: 1 };  // Ляв стълб: 11 -> 20 (горе вляво)
-      if (idx <= 30) return { row: 1, col: 1 + (idx - 20) };    // Горен ред: 21 -> 30 (горе вдясно)
-      return { row: 1 + (idx - 30), col: 11 };                 // Десен стълб: 31 -> 39
+      if (idx <= 10) return { row: 11, col: 11 - idx };
+      if (idx <= 20) return { row: 11 - (idx - 10), col: 1 };
+      if (idx <= 30) return { row: 1, col: 1 + (idx - 20) };
+      return { row: 1 + (idx - 30), col: 11 };
     }
 
     function sendTrade() {
@@ -134,32 +252,74 @@
     }
 
     socket.on("updateState", (room) => {
-      latestRoom = room;
       document.getElementById("login").style.display = "none";
       document.getElementById("game").style.display = "flex";
       document.getElementById("roomLabel").innerText = room.id;
 
       const currentPlayer = room.players[room.turnIndex];
       const me = room.players.find(p => p.id === myId);
-      document.getElementById("turnLabel").innerText = currentPlayer ? currentPlayer.name : "-";
+      document.getElementById("turnLabel").innerText = currentPlayer ? `${currentPlayer.piece} ${currentPlayer.name}` : "-";
 
-      // 1. Дъска 11x11
       const grid = document.getElementById("boardGrid");
       grid.innerHTML = "";
 
       const center = document.createElement("div");
       center.className = "center-panel";
-      const d = currentPlayer ? currentPlayer.lastDice : [1, 1];
-      center.innerHTML = `
-        <div>
-          <h3 style="margin:0 0 6px 0;">🎲 Зарове: ${d[0]} + ${d[1]} = ${d[0] + d[1]}</h3>
-          <div style="font-size:12px; color:#b2bec3;">
-            • Пълна цветова група позволява строеж на къщи (1–4) и хотел (5) и удвоява базовия наем.<br>
-            • Чифт (двойни зарове) дава допълнителен хвърляне; 3 поредни чифта пращат в затвора.
+      const d = isRollingAnim ? animFace : (currentPlayer ? currentPlayer.lastDice : [1, 1]);
+
+      let auctionHtml = "";
+      if (room.auction && me) {
+        const auc = room.auction;
+        const amActive = auc.activeBidders.includes(myId);
+        const amLeading = auc.highestBidderId === myId;
+        const activeNames = auc.activeBidders
+          .map(id => {
+            const pl = room.players.find(p => p.id === id);
+            return pl ? `${pl.piece} ${pl.name}` : null;
+          })
+          .filter(Boolean)
+          .join(", ");
+
+        auctionHtml = `
+          <div class="auction-box">
+            <h3>🔨 АКТИВЕН ТЪРГ: ${auc.tileName} (Номинал: ${auc.tilePrice}€)</h3>
+            <div style="font-size:15px; margin:6px 0;">
+              Текуща оферта: <strong>${auc.highestBid > 0 ? auc.highestBid + "€ (" + auc.highestBidderName + ")" : "Няма (Старт от 10€)"}</strong>
+            </div>
+            <div style="font-size:12px; color:#dcdde1;">Оставащи в търга: ${activeNames || "-"}</div>
+            ${amActive ? `
+              <div class="auction-btns">
+                <button class="success" ${me.money < (auc.highestBid === 0 ? 10 : auc.highestBid + 10) ? "disabled" : ""} onclick="socket.emit('placeBid', 10)">
+                  ${auc.highestBid === 0 ? "Старт 10€" : "+10€ (" + (auc.highestBid + 10) + "€)"}
+                </button>
+                <button class="success" ${me.money < (auc.highestBid === 0 ? 10 : auc.highestBid + 50) || auc.highestBid === 0 ? "disabled" : ""} onclick="socket.emit('placeBid', 50)">
+                  +50€ (${auc.highestBid + 50}€)
+                </button>
+                <button class="success" ${me.money < (auc.highestBid === 0 ? 10 : auc.highestBid + 100) || auc.highestBid === 0 ? "disabled" : ""} onclick="socket.emit('placeBid', 100)">
+                  +100€ (${auc.highestBid + 100}€)
+                </button>
+                <button class="danger" ${amLeading ? "disabled" : ""} onclick="socket.emit('passAuction')">🏳️ Пас</button>
+              </div>
+            ` : `<div style="margin-top:8px; color:#e74c3c; font-weight:bold;">Оттегли се от този търг.</div>`}
           </div>
+        `;
+      }
+
+      center.innerHTML = `
+        <div style="width:100%; display:flex; justify-content:space-between; font-size:12px; color:#94a3b8;">
+          <span>МОНОПОЛИ • СОФИЯ</span>
+          <span>На ход: <strong style="color:#fbc531;">${currentPlayer ? currentPlayer.piece + " " + currentPlayer.name : "-"}</strong></span>
         </div>
-        <div style="font-size:12px; color:#fbc531;">
-          Активен ход: <strong>${currentPlayer ? currentPlayer.name : "-"}</strong>
+        <div class="dice-stage">
+          <div class="dice-row" id="diceFacesMount">
+            ${renderDieHtml(d[0], isRollingAnim)}
+            ${renderDieHtml(d[1], isRollingAnim)}
+          </div>
+          <div class="dice-summary">Сбор: ${d[0] + d[1]}</div>
+        </div>
+        ${auctionHtml}
+        <div style="font-size:11px; color:#94a3b8; text-align:center;">
+          Пълна цветова група отваря строеж на къщи и хотели • Отказ от покупка стартира търг
         </div>
       `;
       grid.appendChild(center);
@@ -173,15 +333,22 @@
         if (tile.ownerColor) div.style.borderColor = tile.ownerColor;
 
         const playersHere = room.players.filter(p => p.pos === tile.id);
-        const tokensHtml = playersHere.map(p => `<div class="token" style="background:${p.color}" title="${p.name}"></div>`).join("");
+        const tokensHtml = playersHere
+          .map(p => `<div class="piece-token" style="background:${p.color}" title="${p.piece} ${p.name}">${p.piece}</div>`)
+          .join("");
 
         let bldgText = "";
         if (tile.houses === 5) bldgText = "🏨 ХОТЕЛ";
         else if (tile.houses > 0) bldgText = "🏠".repeat(tile.houses);
 
+        const ownerBadgeHtml = tile.owner
+          ? `<div class="owner-badge" style="background:${tile.ownerColor || "#fbc531"}" title="Собственик: ${tile.ownerName || ""}">${tile.ownerPiece || "★"} ${tile.ownerName || ""}</div>`
+          : "";
+
         div.innerHTML = `
           <div>
             ${tile.color ? `<div class="bar" style="background:${tile.color}"></div>` : ""}
+            ${ownerBadgeHtml}
             <div class="tile-name">${tile.name}</div>
             <div class="buildings">${bldgText}</div>
           </div>
@@ -193,7 +360,6 @@
         grid.appendChild(div);
       });
 
-      // 2. Играчи
       const playersList = document.getElementById("playersList");
       playersList.innerHTML = "";
       room.players.forEach((p, idx) => {
@@ -201,7 +367,8 @@
         playersList.innerHTML += `
           <div class="player-row ${isTurn ? "active" : ""}">
             <span>
-              <strong style="color:${p.color}">●</strong> ${p.name} ${p.id === myId ? "(Ти)" : ""}
+              <span class="player-badge-sm" style="color:${p.color}">${p.piece}</span>
+              <strong>${p.name}</strong> ${p.id === myId ? "(Ти)" : ""}
               ${p.inJail ? "⛓️" : ""} ${p.jailCards > 0 ? `🃏x${p.jailCards}` : ""}
             </span>
             <strong>${p.money}€</strong>
@@ -209,20 +376,17 @@
         `;
       });
 
-      // 3. Бутони за ход и затвор
       const isMyTurn = currentPlayer && currentPlayer.id === myId;
       const myTile = me ? room.board[me.pos] : null;
-      const canBuy = isMyTurn && me && myTile &&
-        ["prop", "railroad", "utility"].includes(myTile.type) &&
-        !myTile.owner && me.money >= myTile.price;
+      const hasDecision = Boolean(isMyTurn && me && me.pendingBuyDecision && !room.auction);
 
-      document.getElementById("btnRoll").disabled = !isMyTurn || me.hasRolled || Boolean(room.pendingTrade);
-      document.getElementById("btnBuy").disabled = !canBuy;
-      document.getElementById("btnEnd").disabled = !isMyTurn || (!me.hasRolled && !me.inJail) || me.money < 0 || Boolean(room.pendingTrade);
-      document.getElementById("btnJailFine").disabled = !(isMyTurn && me.inJail && me.money >= 50);
-      document.getElementById("btnJailCard").disabled = !(isMyTurn && me.inJail && me.jailCards > 0);
+      document.getElementById("btnRoll").disabled = !isMyTurn || me.hasRolled || hasDecision || Boolean(room.pendingTrade) || Boolean(room.auction);
+      document.getElementById("btnBuy").disabled = !(hasDecision && myTile && me.money >= myTile.price);
+      document.getElementById("btnDecline").disabled = !hasDecision;
+      document.getElementById("btnEnd").disabled = !isMyTurn || (!me.hasRolled && !me.inJail) || hasDecision || me.money < 0 || Boolean(room.pendingTrade) || Boolean(room.auction);
+      document.getElementById("btnJailFine").disabled = !(isMyTurn && me.inJail && me.money >= 50 && !room.auction);
+      document.getElementById("btnJailCard").disabled = !(isMyTurn && me.inJail && me.jailCards > 0 && !room.auction);
 
-      // 4. Моите имоти – строеж и ипотека
       const myPropsEl = document.getElementById("myPropsList");
       const myProps = room.board.filter(t => t.owner === myId);
       if (myProps.length === 0) {
@@ -230,7 +394,7 @@
       } else {
         myPropsEl.innerHTML = "";
         myProps.forEach(t => {
-          const canBuild = t.type === "prop" && !t.mortgaged && t.houses < 5 &&
+          const canBuild = !room.auction && t.type === "prop" && !t.mortgaged && t.houses < 5 &&
             room.board.filter(x => x.group === t.group).every(x => x.owner === myId);
           const canSellBldg = t.type === "prop" && t.houses > 0;
           const statusLabel = t.mortgaged ? " (Ипотекиран)" : (t.houses === 5 ? " [Хотел]" : (t.houses > 0 ? ` [${t.houses} къщи]` : ""));
@@ -248,13 +412,14 @@
         });
       }
 
-      // 5. Търговия – падащи менюта и входящо предложение
       const targetSel = document.getElementById("tradeTarget");
       const offerTileSel = document.getElementById("tradeOfferTile");
       const reqTileSel = document.getElementById("tradeReqTile");
 
+      const prevTarget = targetSel.value;
       const others = room.players.filter(p => p.id !== myId);
-      targetSel.innerHTML = others.map(p => `<option value="${p.id}">${p.name}</option>`).join("");
+      targetSel.innerHTML = others.map(p => `<option value="${p.id}">${p.piece} ${p.name}</option>`).join("");
+      if (prevTarget && others.some(p => p.id === prevTarget)) targetSel.value = prevTarget;
 
       offerTileSel.innerHTML = `<option value="">-- Без имот --</option>` +
         myProps.filter(t => t.houses === 0).map(t => `<option value="${t.id}">${t.name}</option>`).join("");
@@ -284,7 +449,6 @@
         tradeBox.innerHTML = "";
       }
 
-      // 6. Дневник
       const logsEl = document.getElementById("logs");
       logsEl.innerHTML = room.logs.slice(-25).map(l => `<div>${l}</div>`).join("");
       logsEl.scrollTop = logsEl.scrollHeight;
