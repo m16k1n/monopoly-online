@@ -13,47 +13,52 @@ app.use(express.static(path.join(__dirname, 'public')));
 const BOARD_TEMPLATE = [
   { id: 0, name: "СТАРТ", type: "start" },
   { id: 1, name: "Люлин", type: "prop", group: "brown", price: 60, buildCost: 50, baseRent: 2, rents: [10, 30, 90, 160, 250], color: "#8B4513" },
-  { id: 2, name: "Обществен трезор", type: "chest" },
+  { id: 2, name: "Квартални истории", type: "chest" },
   { id: 3, name: "Надежда", type: "prop", group: "brown", price: 60, buildCost: 50, baseRent: 4, rents: [20, 60, 180, 320, 450], color: "#8B4513" },
   { id: 4, name: "Подоходен данък", type: "tax", amount: 200 },
-  { id: 5, name: "Дилър Център", type: "railroad", group: "railroad", price: 200, color: "#34495e" },
+  { id: 5, name: "Дилър на трева", icon: "🌿", type: "railroad", group: "railroad", price: 200, color: "#34495e" },
   { id: 6, name: "Младост 1", type: "prop", group: "lightblue", price: 100, buildCost: 50, baseRent: 6, rents: [30, 90, 270, 400, 550], color: "#00a8ff" },
-  { id: 7, name: "Шанс", type: "chance" },
+  { id: 7, name: "Уличен късмет", type: "chance" },
   { id: 8, name: "Младост 3", type: "prop", group: "lightblue", price: 100, buildCost: 50, baseRent: 6, rents: [30, 90, 270, 400, 550], color: "#00a8ff" },
   { id: 9, name: "Студентски град", type: "prop", group: "lightblue", price: 120, buildCost: 50, baseRent: 8, rents: [40, 100, 300, 450, 600], color: "#00a8ff" },
   { id: 10, name: "Затвор (Посещение)", type: "jail_visit" },
   { id: 11, name: "Красно село", type: "prop", group: "pink", price: 140, buildCost: 100, baseRent: 10, rents: [50, 150, 450, 625, 750], color: "#e84393" },
-  { id: 12, name: "Електроразпределение", type: "utility", group: "utility", price: 150, color: "#7f8fa6" },
+  { id: 12, name: "Нелегален ток", type: "utility", group: "utility", price: 150, color: "#7f8fa6" },
   { id: 13, name: "Хиподрума", type: "prop", group: "pink", price: 140, buildCost: 100, baseRent: 10, rents: [50, 150, 450, 625, 750], color: "#e84393" },
   { id: 14, name: "Белите брези", type: "prop", group: "pink", price: 160, buildCost: 100, baseRent: 12, rents: [60, 180, 500, 700, 900], color: "#e84393" },
-  { id: 15, name: "Дилър Север", type: "railroad", group: "railroad", price: 200, color: "#34495e" },
+  { id: 15, name: "Дилър на бело", icon: "❄️", type: "railroad", group: "railroad", price: 200, color: "#34495e" },
   { id: 16, name: "Гео Милев", type: "prop", group: "orange", price: 180, buildCost: 100, baseRent: 14, rents: [70, 200, 550, 750, 950], color: "#e67e22" },
-  { id: 17, name: "Обществен трезор", type: "chest" },
+  { id: 17, name: "Квартални истории", type: "chest" },
   { id: 18, name: "Редута", type: "prop", group: "orange", price: 180, buildCost: 100, baseRent: 14, rents: [70, 200, 550, 750, 950], color: "#e67e22" },
   { id: 19, name: "Изток", type: "prop", group: "orange", price: 200, buildCost: 100, baseRent: 16, rents: [80, 220, 600, 800, 1000], color: "#e67e22" },
-  { id: 20, name: "Безплатен паркинг", type: "parking" },
+  { id: 20, name: "Свърталището", type: "parking" },
   { id: 21, name: "Лозенец", type: "prop", group: "red", price: 220, buildCost: 150, baseRent: 18, rents: [90, 250, 700, 875, 1050], color: "#e74c3c" },
-  { id: 22, name: "Шанс", type: "chance" },
+  { id: 22, name: "Уличен късмет", type: "chance" },
   { id: 23, name: "Яворов", type: "prop", group: "red", price: 220, buildCost: 150, baseRent: 18, rents: [90, 250, 700, 875, 1050], color: "#e74c3c" },
   { id: 24, name: "Иван Вазов", type: "prop", group: "red", price: 240, buildCost: 150, baseRent: 20, rents: [100, 300, 750, 925, 1100], color: "#e74c3c" },
-  { id: 25, name: "Дилър Запад", type: "railroad", group: "railroad", price: 200, color: "#34495e" },
+  { id: 25, name: "Дилър на хапчета", icon: "💊", type: "railroad", group: "railroad", price: 200, color: "#34495e" },
   { id: 26, name: "Оборище", type: "prop", group: "yellow", price: 260, buildCost: 150, baseRent: 22, rents: [110, 330, 800, 975, 1150], color: "#f1c40f" },
   { id: 27, name: "Японски квартал", type: "prop", group: "yellow", price: 260, buildCost: 150, baseRent: 22, rents: [110, 330, 800, 975, 1150], color: "#f1c40f" },
-  { id: 28, name: "Водоснабдяване", type: "utility", group: "utility", price: 150, color: "#7f8fa6" },
+  { id: 28, name: "Автомивката", type: "utility", group: "utility", price: 150, color: "#7f8fa6" },
   { id: 29, name: "Стрелбище", type: "prop", group: "yellow", price: 280, buildCost: 150, baseRent: 24, rents: [120, 360, 850, 1025, 1200], color: "#f1c40f" },
-  { id: 30, name: "Отиди в затвора", type: "go_to_jail" },
+  { id: 30, name: "Полицейска акция", type: "go_to_jail" },
   { id: 31, name: "Бояна", type: "prop", group: "green", price: 300, buildCost: 200, baseRent: 26, rents: [130, 390, 900, 1100, 1275], color: "#27ae60" },
   { id: 32, name: "Драгалевци", type: "prop", group: "green", price: 300, buildCost: 200, baseRent: 26, rents: [130, 390, 900, 1100, 1275], color: "#27ae60" },
-  { id: 33, name: "Обществен трезор", type: "chest" },
+  { id: 33, name: "Квартални истории", type: "chest" },
   { id: 34, name: "Симеоново", type: "prop", group: "green", price: 320, buildCost: 200, baseRent: 28, rents: [150, 450, 1000, 1200, 1400], color: "#27ae60" },
-  { id: 35, name: "Дилър Юг", type: "railroad", group: "railroad", price: 200, color: "#34495e" },
-  { id: 36, name: "Шанс", type: "chance" },
+  { id: 35, name: "Кварталния бос", icon: "👑", type: "railroad", group: "railroad", price: 200, color: "#34495e" },
+  { id: 36, name: "Уличен късмет", type: "chance" },
   { id: 37, name: "Докторски паметник", type: "prop", group: "darkblue", price: 350, buildCost: 200, baseRent: 35, rents: [175, 500, 1100, 1300, 1500], color: "#2980b9" },
-  { id: 38, name: "Данък Лукс", type: "tax", amount: 100 },
+  { id: 38, name: "Такса „Спокойствие“", type: "tax", amount: 100 },
   { id: 39, name: "бул. Витоша", type: "prop", group: "darkblue", price: 400, buildCost: 200, baseRent: 50, rents: [200, 600, 1400, 1700, 2000], color: "#2980b9" }
 ];
 
 const CHANCE_CARDS = [
+  { text: "Курва ти взе 150€ и избяга. Нито услуга, нито ресто.", action: "money", amount: -150 },
+  { text: "Направи се на баровец в дискотеката. Губиш 150€.", action: "money", amount: -150 },
+  { text: "Поръча си фалшив Rolex. Изгоря със 100€.", action: "money", amount: -100 },
+  { text: "Полицията обърка адреса. Размина ти се.", action: "money", amount: 0 },
+
   { text: "Ухапа те квартално куче. Ваксина и превръзка: плати 50€.", action: "money", amount: -50 },
   { text: "Клошар те обърка с банкомат и ти измъкна 100€.", action: "money", amount: -100 },
   { text: "Таксиджията ти върна рестото два пъти. Получаваш 30€.", action: "money", amount: 30 },
@@ -69,6 +74,10 @@ const CHANCE_CARDS = [
 ];
 
 const CHEST_CARDS = [
+  { text: "Баба ти прати 100€ за рождения ден. Даже тя не знае с какво се занимаваш.", action: "money", amount: 100 },
+  { text: "Намери 200€ в старото си яке.", action: "money", amount: 200 },
+  { text: "Адвокатът ти оправи кашата. Плати 50€.", action: "money", amount: -50 },
+
   { text: "Банката обърка сметките и ти преведе 150€. Не задавай въпроси.", action: "money", amount: 150 },
   { text: "Спука гума на дупка. Плати 70€ за ремонт.", action: "money", amount: -70 },
   { text: "Организира квартално парти. Съседите събраха 40€ за теб.", action: "money", amount: 40 },
@@ -133,6 +142,7 @@ function calculateRent(room, tile, diceTotal) {
 }
 
 function sendToJail(room, player) {
+  if (room.lastRoll?.playerId === player.id && room.lastRoll.path) room.lastRoll.path.push({pos:10, jump:true});
   player.pos = 10;
   player.inJail = true;
   player.jailTurns = 0;
@@ -234,6 +244,7 @@ function resolveTileLanding(room, player, diceTotal) {
     } else if (card.action === "jailCard") {
       player.jailCards += 1;
     } else if (card.action === "moveBack") {
+      if (room.lastRoll?.playerId === player.id && room.lastRoll.path) for(let i=1;i<=card.steps;i++) room.lastRoll.path.push({pos:(player.pos-i+40)%40});
       player.pos = (player.pos - card.steps + room.board.length) % room.board.length;
       resolveTileLanding(room, player, diceTotal);
     } else if (card.action === "moveTo") {
@@ -241,6 +252,7 @@ function resolveTileLanding(room, player, diceTotal) {
         player.money += 200;
         room.logs.push(`✨ ${player.piece} ${player.name} премина през СТАРТ (+200€).`);
       }
+      if (room.lastRoll?.playerId === player.id && room.lastRoll.path) { const n=(card.target-player.pos+40)%40; for(let i=1;i<=n;i++) room.lastRoll.path.push({pos:(player.pos+i)%40}); }
       player.pos = card.target;
       resolveTileLanding(room, player, diceTotal);
     }
@@ -413,7 +425,7 @@ io.on("connection", (socket) => {
     player.diceTotal = total;
     room.lastRoll = {
       dice: [d1, d2], total, playerId: player.id,
-      playerName: player.name, piece: player.piece, seq: room.rollSeq
+      playerName: player.name, piece: player.piece, seq: room.rollSeq, path: []
     };
 
     if (player.inJail) {
@@ -421,6 +433,7 @@ io.on("connection", (socket) => {
       if (isDouble) {
         player.inJail = false;
         player.jailTurns = 0;
+        for(let i=1;i<=total;i++) room.lastRoll.path.push({pos:(10+i)%40});
         player.pos = (10 + total) % room.board.length;
         room.logs.push(`🎲 ${player.piece} ${player.name} хвърли чифт (${d1} + ${d2} = ${total}), излезе от затвора и отиде на ${room.board[player.pos].name}.`);
         resolveTileLanding(room, player, total);
@@ -432,7 +445,8 @@ io.on("connection", (socket) => {
           player.money -= 50;
           player.inJail = false;
           player.jailTurns = 0;
-          player.pos = (10 + total) % room.board.length;
+          for(let i=1;i<=total;i++) room.lastRoll.path.push({pos:(10+i)%40});
+        player.pos = (10 + total) % room.board.length;
           room.logs.push(`⏳ ${player.piece} ${player.name} излежа 3 хода, плати 50€ глоба и се придвижи с ${total} до ${room.board[player.pos].name}.`);
           resolveTileLanding(room, player, total);
         } else {
@@ -456,6 +470,7 @@ io.on("connection", (socket) => {
     }
 
     const oldPos = player.pos;
+    for(let i=1;i<=total;i++) room.lastRoll.path.push({pos:(oldPos+i)%40});
     player.pos = (player.pos + total) % room.board.length;
 
     let msg = `🎲 ${player.piece} ${player.name} хвърли ${d1} + ${d2} = ${total}${isDouble ? " [ЧИФТ]" : ""} → ${room.board[player.pos].name}.`;
