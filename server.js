@@ -46,7 +46,7 @@ const BOARD_TEMPLATE = [
   { id: 32, name: "Драгалевци", type: "prop", group: "green", price: 300, buildCost: 200, baseRent: 26, rents: [130, 390, 900, 1100, 1275], color: "#27ae60" },
   { id: 33, name: "Квартални истории", type: "chest" },
   { id: 34, name: "Симеоново", type: "prop", group: "green", price: 320, buildCost: 200, baseRent: 28, rents: [150, 450, 1000, 1200, 1400], color: "#27ae60" },
-  { id: 35, name: "Кварталния бос", icon: "👑", type: "railroad", group: "railroad", price: 200, color: "#34495e" },
+  { id: 35, name: "Кварталният сюлейбос", icon: "👑", type: "railroad", group: "railroad", price: 200, color: "#34495e" },
   { id: 36, name: "Уличен късмет", type: "chance" },
   { id: 37, name: "Докторски паметник", type: "prop", group: "darkblue", price: 350, buildCost: 200, baseRent: 35, rents: [175, 500, 1100, 1300, 1500], color: "#2980b9" },
   { id: 38, name: "Такса „Спокойствие“", type: "tax", amount: 100 },
