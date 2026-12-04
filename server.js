@@ -287,6 +287,7 @@ io.on("connection", (socket) => {
         pendingTrade: null,
         auction: null,
         rollSeq: 0,
+        lastRoll: null,
         logs: [`Стая ${cleanRoom} е създадена.`]
       };
     }
@@ -400,6 +401,10 @@ io.on("connection", (socket) => {
     room.rollSeq = (room.rollSeq || 0) + 1;
     player.lastDice = [d1, d2];
     player.diceTotal = total;
+    room.lastRoll = {
+      dice: [d1, d2], total, playerId: player.id,
+      playerName: player.name, piece: player.piece, seq: room.rollSeq
+    };
 
     if (player.inJail) {
       player.pos = 10; // Гарантирано остава на поле 10 докато е в затвора
