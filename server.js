@@ -120,6 +120,7 @@ function drawCard(room, type) {
 function publicRoomState(room) {
   return {
     ...room,
+    eliminated: (room.eliminated || []).map(({resumeToken, ...player}) => player),
     players: room.players.map(({ resumeToken, ...player }) => ({ ...player }))
   };
 }
@@ -315,6 +316,7 @@ io.on("connection", (socket) => {
   let lastReaction=0;
   socket.on('hoodReaction', emoji=>{const room=rooms[socket.roomId];if(!room||!room.players.some(p=>p.id===socket.id)||!['😂','🤡','💸','😎','😭','😡'].includes(emoji)||Date.now()-lastReaction<1800)return;lastReaction=Date.now();io.to(room.id).emit('hoodReaction',{playerId:socket.id,emoji});});
   socket.on("joinRoom", ({ roomId, playerName, selectedPiece, resumeToken }) => {
+    if (socket.roomId && socket.roomId !== roomId) return socket.emit("errorMsg", "Първо напусни текущата стая.");
     const cleanRoom = (roomId || "").trim();
     const cleanName = (playerName || "").trim();
     const cleanToken = typeof resumeToken === "string" ? resumeToken : "";
@@ -327,6 +329,8 @@ io.on("connection", (socket) => {
       rooms[cleanRoom] = {
         id: cleanRoom,
         players: [],
+        eliminated: [],
+        round: 0,
         turnIndex: 0,
         board: initBoard(),
         pendingTrade: null,
@@ -338,7 +342,7 @@ io.on("connection", (socket) => {
     }
 
     const room = rooms[cleanRoom];
-    const returningPlayer = cleanToken ? room.players.find(p => p.resumeToken === cleanToken) : null;
+    const returningPlayer = cleanToken ? [...room.players, ...room.eliminated].find(p => p.resumeToken === cleanToken) : null;
 
     if (returningPlayer) {
       const oldId = returningPlayer.id;
@@ -362,12 +366,12 @@ io.on("connection", (socket) => {
       return;
     }
 
-    if (room.players.length >= 4) {
+    if (room.winner || room.players.length + room.eliminated.length >= 4) {
       socket.emit("errorMsg", "Стаята е пълна (макс. 4 играчи).");
       return;
     }
 
-    const usedPieces = new Set(room.players.map(p => p.piece));
+    const usedPieces = new Set([...room.players, ...room.eliminated].map(p => p.piece));
     const requestedCfg = PIECE_CONFIG.find(cfg => cfg.piece === selectedPiece && !usedPieces.has(cfg.piece));
     const fallbackCfg = PIECE_CONFIG.find(cfg => !usedPieces.has(cfg.piece)) || PIECE_CONFIG[room.players.length % PIECE_CONFIG.length];
     const chosenCfg = requestedCfg || fallbackCfg;
@@ -404,9 +408,45 @@ io.on("connection", (socket) => {
     io.to(cleanRoom).emit("updateState", publicRoomState(room));
   });
 
+  socket.on("leaveRoom", () => {
+    const room = rooms[socket.roomId];
+    if (room) {
+      const idx = room.players.findIndex(p => p.id === socket.id);
+      const oldTurn = room.players[room.turnIndex]?.id;
+      if (idx !== -1) {
+        const p = room.players[idx];
+        room.players.splice(idx, 1);
+        room.board.forEach(t => { if(t.owner === p.id) Object.assign(t,{owner:null,ownerColor:null,ownerPiece:null,ownerName:null,houses:0,mortgaged:false}); });
+        room.logs.push(`🚪 ${p.name} напусна стаята.`);
+        if(room.pendingTrade && [room.pendingTrade.fromId,room.pendingTrade.toId].includes(p.id)) room.pendingTrade=null;
+        if(room.auction) { if(room.auction.highestBidderId===p.id) room.auction=null; else checkAuctionFinish(room); }
+        if(room.players.length) {
+          room.turnIndex = oldTurn===p.id ? idx % room.players.length : Math.max(0,room.players.findIndex(x=>x.id===oldTurn));
+          if(oldTurn===p.id) Object.assign(room.players[room.turnIndex],{hasRolled:false,doublesCount:0,pendingBuyDecision:false});
+          if(room.players.length===1) room.winner=room.players[0].name;
+        }
+      }
+      room.eliminated=room.eliminated.filter(p=>p.id!==socket.id);
+      socket.leave(room.id);
+      if(!room.players.length && !room.eliminated.length) delete rooms[room.id];
+      else io.to(room.id).emit("updateState",publicRoomState(room));
+    }
+    socket.roomId=null;
+    socket.emit("leftRoom");
+  });
+  socket.on("newGame", () => {
+    const room=rooms[socket.roomId];
+    if(!room || !room.winner || room.players[0]?.id!==socket.id) return;
+    const roster=[...room.players,...room.eliminated];
+    if(roster.length<2 || roster.some(p=>p.disconnected)) return socket.emit("errorMsg","За реванш са нужни поне двама свързани играчи.");
+    room.players=roster.map(p=>({...p,money:2000,pos:0,inJail:false,jailTurns:0,jailCards:0,hasRolled:false,doublesCount:0,pendingBuyDecision:false,lastDice:[1,1],diceTotal:2}));
+    Object.assign(room,{eliminated:[],board:initBoard(),turnIndex:0,pendingTrade:null,auction:null,rollSeq:0,lastRoll:null,lastCard:null,winner:null,round:room.round+1,logs:["🔄 Започна нова игра!"]});
+    roomDecks.delete(room);
+    io.to(room.id).emit("updateState",publicRoomState(room));
+  });
   socket.on("useJailCard", () => {
     const room = rooms[socket.roomId];
-    if (!room || room.auction) return;
+    if (room?.winner || !room || room.auction) return;
     const player = room.players[room.turnIndex];
     if (!player || player.id !== socket.id || !player.inJail || player.jailCards <= 0) return;
 
@@ -420,7 +460,7 @@ io.on("connection", (socket) => {
 
   socket.on("payJailFine", () => {
     const room = rooms[socket.roomId];
-    if (!room || room.auction) return;
+    if (room?.winner || !room || room.auction) return;
     const player = room.players[room.turnIndex];
     if (!player || player.id !== socket.id || !player.inJail || player.money < 50) return;
 
@@ -434,7 +474,7 @@ io.on("connection", (socket) => {
 
   socket.on("rollDice", () => {
     const room = rooms[socket.roomId];
-    if (!room || room.pendingTrade || room.auction) return;
+    if (room?.winner || !room || room.pendingTrade || room.auction) return;
     const player = room.players[room.turnIndex];
     if (!player || player.id !== socket.id || player.hasRolled || player.pendingBuyDecision) return;
 
@@ -510,7 +550,7 @@ io.on("connection", (socket) => {
 
   socket.on("buyProperty", () => {
     const room = rooms[socket.roomId];
-    if (!room || room.auction) return;
+    if (room?.winner || !room || room.auction) return;
     const player = room.players[room.turnIndex];
     if (!player || player.id !== socket.id || !player.pendingBuyDecision) return;
 
@@ -530,7 +570,7 @@ io.on("connection", (socket) => {
 
   socket.on("declineProperty", () => {
     const room = rooms[socket.roomId];
-    if (!room || room.auction) return;
+    if (room?.winner || !room || room.auction) return;
     const player = room.players[room.turnIndex];
     if (!player || player.id !== socket.id || !player.pendingBuyDecision) return;
 
@@ -543,7 +583,7 @@ io.on("connection", (socket) => {
 
   socket.on("placeBid", (increment) => {
     const room = rooms[socket.roomId];
-    if (!room || !room.auction) return;
+    if (room?.winner || !room || !room.auction) return;
     const auc = room.auction;
     const player = room.players.find(p => p.id === socket.id);
     if (!player || !auc.activeBidders.includes(player.id)) return;
@@ -568,7 +608,7 @@ io.on("connection", (socket) => {
 
   socket.on("passAuction", () => {
     const room = rooms[socket.roomId];
-    if (!room || !room.auction) return;
+    if (room?.winner || !room || !room.auction) return;
     const auc = room.auction;
     const player = room.players.find(p => p.id === socket.id);
     if (!player || !auc.activeBidders.includes(player.id)) return;
@@ -583,7 +623,7 @@ io.on("connection", (socket) => {
 
   socket.on("buildHouse", (tileId) => {
     const room = rooms[socket.roomId];
-    if (!room || room.auction) return;
+    if (room?.winner || !room || room.auction) return;
     const player = room.players.find(p => p.id === socket.id);
     if (!player) return;
 
@@ -608,7 +648,7 @@ io.on("connection", (socket) => {
 
   socket.on("sellHouse", (tileId) => {
     const room = rooms[socket.roomId];
-    if (!room) return;
+    if (room?.winner || !room) return;
     const player = room.players.find(p => p.id === socket.id);
     if (!player) return;
 
@@ -631,7 +671,7 @@ io.on("connection", (socket) => {
 
   socket.on("toggleMortgage", (tileId) => {
     const room = rooms[socket.roomId];
-    if (!room) return;
+    if (room?.winner || !room) return;
     const player = room.players.find(p => p.id === socket.id);
     if (!player) return;
 
@@ -662,7 +702,7 @@ io.on("connection", (socket) => {
 
   socket.on("proposeTrade", ({ toPlayerId, offeredTileId, requestedTileId, offeredCash, requestedCash }) => {
     const room = rooms[socket.roomId];
-    if (!room || room.pendingTrade || room.auction) return;
+    if (room?.winner || !room || room.pendingTrade || room.auction) return;
 
     const fromPlayer = room.players.find(p => p.id === socket.id);
     const toPlayer = room.players.find(p => p.id === toPlayerId);
@@ -704,7 +744,7 @@ io.on("connection", (socket) => {
 
   socket.on("respondTrade", (accept) => {
     const room = rooms[socket.roomId];
-    if (!room || !room.pendingTrade) return;
+    if (room?.winner || !room || !room.pendingTrade) return;
     const trade = room.pendingTrade;
     if (trade.toId !== socket.id) return;
 
@@ -755,7 +795,7 @@ io.on("connection", (socket) => {
 
   socket.on("declareBankruptcy", () => {
     const room = rooms[socket.roomId];
-    if (!room) return;
+    if (room?.winner || !room) return;
     const idx = room.players.findIndex(p => p.id === socket.id);
     if (idx === -1) return;
 
@@ -773,6 +813,8 @@ io.on("connection", (socket) => {
 
     room.logs.push(`💀 ${bankruptPlayer.piece} ${bankruptPlayer.name} обяви фалит и напусна играта.`);
     room.players.splice(idx, 1);
+    room.eliminated.push(bankruptPlayer);
+    if (room.pendingTrade && [room.pendingTrade.fromId, room.pendingTrade.toId].includes(socket.id)) room.pendingTrade = null;
 
     if (room.auction) {
       room.auction.activeBidders = room.auction.activeBidders.filter(id => id !== bankruptPlayer.id);
@@ -796,7 +838,7 @@ io.on("connection", (socket) => {
 
   socket.on("endTurn", () => {
     const room = rooms[socket.roomId];
-    if (!room || room.pendingTrade || room.auction) return;
+    if (room?.winner || !room || room.pendingTrade || room.auction) return;
     const player = room.players[room.turnIndex];
     if (!player || player.id !== socket.id) return;
     if ((!player.hasRolled && !player.inJail) || player.pendingBuyDecision) return;
@@ -812,7 +854,7 @@ io.on("connection", (socket) => {
   socket.on("disconnect", () => {
     const room = rooms[socket.roomId];
     if (!room) return;
-    const player = room.players.find(p => p.id === socket.id);
+    const player = [...room.players, ...room.eliminated].find(p => p.id === socket.id);
     if (!player) return;
 
     player.disconnected = true;
