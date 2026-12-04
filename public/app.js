@@ -1,0 +1,133 @@
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const socket=io();
+const PIECES=['🥷','🕶️','💀','👑'];
+const ICON={start:'➡️',chance:'❓',chest:'📦',tax:'💸',jail_visit:'⛓️',parking:'🏚️',go_to_jail:'🚔',utility:'💡'};
+const ANG={1:[0,0],2:[0,-90],3:[-90,0],4:[90,0],5:[0,90],6:[0,180]};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let S=null,me=null,piece=PIECES[0],shown={},lastSeq=-1,cardSeen=-1,busy=false,spin=0,modalFn=null,shownMoney={};
+
+/* ---------- вход ---------- */
+$('#name').value=localStorage.mn||'';$('#room').value=localStorage.mr||'';
+$('#pick').innerHTML=PIECES.map(p=>`<button data-p="${p}" class="${p===piece?'on':''}">${p}</button>`).join('');
+$('#pick').onclick=e=>{const b=e.target.closest('button');if(!b)return;piece=b.dataset.p;[...$('#pick').children].forEach(x=>x.classList.toggle('on',x===b))};
+const join=()=>{const n=$('#name').value.trim(),r=$('#room').value.trim();if(!n||!r)return toast('Въведи име и код на стая.');
+  localStorage.mn=n;localStorage.mr=r;socket.emit('joinRoom',{roomId:r,playerName:n,selectedPiece:piece,resumeToken:localStorage.mt||''})};
+$('#go').onclick=join;
+socket.on('connect',()=>{if(localStorage.mt&&localStorage.mn&&localStorage.mr)join()});
+socket.on('resumeSession',d=>{localStorage.mt=d.resumeToken;localStorage.mr=d.roomId;$('#join').hidden=true;$('#game').hidden=false});
+socket.on('errorMsg',toast);
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t.h);t.h=setTimeout(()=>t.classList.remove('on'),2600)}
+
+/* ---------- дъска ---------- */
+function xy(i){return i<=10?[11,11-i]:i<=20?[11-(i-10),1]:i<=30?[1,1+(i-20)]:[1+(i-30),11]}
+function buildBoard(){
+  S.board.forEach(t=>{const [r,c]=xy(t.id),d=document.createElement('div');
+    d.className='tile'+(t.id%10==0?' corner':'')+(t.type==='prop'?' prop':'');d.id='t'+t.id;d.style.gridArea=`${r}/${c}`;
+    d.innerHTML=(t.type==='prop'?`<div class="strip" style="background:${t.color}"></div><div class="hs"></div>`:'')+
+      `<div class="ic">${t.icon||ICON[t.type]||''}</div><div class="nm">${esc(t.name)}</div><div class="pr">${t.price?t.price+'€':t.amount?'−'+t.amount+'€':''}</div><div class="tokens"></div>`;
+    d.onclick=()=>tileInfo(t.id);$('#board').appendChild(d)});
+  $('#board').appendChild($('#center'));
+  $('#react').innerHTML=['😂','🤡','💸','😎','😭','😡'].map(e=>`<button>${e}</button>`).join('');
+  $('#react').onclick=e=>{if(e.target.tagName==='BUTTON')socket.emit('hoodReaction',e.target.textContent)};
+  [0,1].forEach(i=>{const c=document.querySelectorAll('.cube')[i];
+    c.innerHTML=[1,2,3,4,5,6].map(n=>`<div class="face f${n}">${[...Array(9)].map((_,k)=>`<i style="visibility:${PIPS[n].includes(k)?'visible':'hidden'}"></i>`).join('')}</div>`).join('')});
+}
+const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+function renderBoard(){
+  S.board.forEach(t=>{const d=$('#t'+t.id);
+    d.classList.toggle('owned',!!t.owner);d.style.setProperty('--oc',t.ownerColor||'');d.classList.toggle('mort',t.mortgaged);
+    const h=d.querySelector('.hs');if(h)h.textContent=t.houses===5?'🏨':'🏠'.repeat(t.houses)});
+  renderTokens();
+}
+function renderTokens(){
+  document.querySelectorAll('.tokens').forEach(e=>e.innerHTML='');
+  S.players.forEach(p=>{const pos=shown[p.id]??p.pos,k=document.createElement('div');k.className='tok';k.style.setProperty('--c',p.color);k.textContent=p.piece;
+    $('#t'+pos+' .tokens').appendChild(k)});
+}
+
+/* ---------- зарове и ход ---------- */
+function setDice(vals,animate){
+  document.querySelectorAll('.cube').forEach((c,i)=>{const [x,y]=ANG[vals[i]];
+    if(animate)spin+=720;c.style.transition=animate?'':'none';
+    c.style.transform=`rotateX(${x+spin}deg) rotateY(${y+spin}deg)`})}
+async function animateRoll(r){
+  busy=true;$('#hint').textContent='🎲 Зарът се върти...';setDice(r.dice,true);await sleep(1200);
+  for(const st of r.path||[]){shown[r.playerId]=st.pos;renderTokens();await sleep(st.jump?400:170)}
+  delete shown[r.playerId];busy=false;renderAll();
+}
+function showCard(){
+  const c=S.lastCard;if(busy||!c||c.seq!==S.rollSeq||c.seq===cardSeen)return;cardSeen=c.seq;
+  const b=$('#cardbox');b.hidden=false;b.innerHTML=`<b>${esc(c.title)}</b><div>${c.icon||''} ${esc(c.text)}</div>`+(c.amount?`<div class="am">${c.amount>0?'+':''}${c.amount}€</div>`:'');
+  clearTimeout(b.h);b.h=setTimeout(()=>b.hidden=true,5500);b.onclick=()=>b.hidden=true;
+}
+socket.on('updateState',s=>{
+  const first=!S;S=s;me=s.players.find(p=>p.id===socket.id);
+  if(first){buildBoard();lastSeq=s.lastRoll?.seq??0;cardSeen=s.lastCard?.seq??-1;if(s.lastRoll)setDice(s.lastRoll.dice,false)}
+  const r=s.lastRoll;
+  if(r&&r.seq>lastSeq){lastSeq=r.seq;animateRoll(r)}
+  renderAll();
+});
+function renderAll(){renderBoard();renderPlayers();renderActions();renderLog();showCard();if(modalFn&&!$('#modal').hidden)modalFn()}
+
+/* ---------- панели ---------- */
+function renderPlayers(){
+  const cur=S.players[S.turnIndex];
+  $('#players').innerHTML=S.players.map(p=>`<div class="pl ${p===cur?'turn':''} ${p.disconnected?'off':''}" style="--c:${p.color}">
+    <span class="pc">${p.piece}</span><span class="nm">${esc(p.name)}${p.id===socket.id?' (ти)':''}<small>${S.board.filter(t=>t.owner===p.id).length} имота${p.inJail?' · ⛓️ в затвора':''}${p.disconnected?' · офлайн':''}${p.jailCards?' · 🔓×'+p.jailCards:''}</small></span>
+    <span class="mn" data-id="${p.id}">${shownMoney[p.id]??p.money}€</span></div>`).join('');
+  S.players.forEach(p=>tween(p));
+}
+function tween(p){const el=$(`.mn[data-id="${p.id}"]`),from=shownMoney[p.id]??p.money,to=p.money;if(!el||from===to){shownMoney[p.id]=to;return}
+  const t0=performance.now();(function f(t){const k=Math.min(1,(t-t0)/700),v=Math.round(from+(to-from)*k);shownMoney[p.id]=v;el.textContent=v+'€';if(k<1)requestAnimationFrame(f)})(t0)}
+const E=(ev,...a)=>()=>socket.emit(ev,...a);
+function renderActions(){
+  const A=$('#actions'),cur=S.players[S.turnIndex],mine=cur&&cur.id===socket.id,a=S.auction,tr=S.pendingTrade;let h='',binds=[];
+  const btn=(label,ev,args=[],cls='',dis=false)=>{binds.push(E(ev,...args));return `<button class="${cls}" ${dis?'disabled':''}>${label}</button>`};
+  if(a){const inn=me&&a.activeBidders.includes(me.id);
+    h=`<h4>🔨 Търг: ${esc(a.tileName)}</h4><div class="muted">Най-висока оферта: ${a.highestBid?a.highestBid+'€ — '+esc(a.highestBidderName):'няма'}</div>`+
+      (inn?`<div class="row">${[10,50,100].map(n=>btn('+'+n+'€','placeBid',[n],'gold')).join('')}${btn('Пас','passAuction',[],'',a.highestBidderId===me.id)}</div>`:'<div class="muted">Ти не участваш в търга.</div>');
+  }else if(tr){
+    const desc=`${esc(tr.fromName)} дава <b>${[tr.offeredTileName,tr.offeredCash?tr.offeredCash+'€':''].filter(Boolean).map(esc).join(' + ')||'—'}</b> срещу <b>${[tr.requestedTileName,tr.requestedCash?tr.requestedCash+'€':''].filter(Boolean).map(esc).join(' + ')||'—'}</b> от ${esc(tr.toName)}`;
+    h=`<h4>🤝 Сделка</h4><div>${desc}</div>`+(me&&tr.toId===me.id?`<div class="row">${btn('Приеми','respondTrade',[true],'gold')}${btn('Откажи','respondTrade',[false])}</div>`:'<div class="muted">Чака се отговор...</div>');
+  }else if(mine){
+    const t=S.board[me.pos];
+    if(me.pendingBuyDecision)h=`<h4>Купи ${esc(t.name)} за ${t.price}€?</h4><div class="row">${btn('Купи','buyProperty',[],'gold',me.money<t.price)}${btn('Търг','declineProperty')}</div>`;
+    else if(!me.hasRolled)h=`<h4>Твой ред, босе!</h4>${btn('🎲 Хвърли заровете','rollDice',[],'gold')}`+(me.inJail?`<div class="row">${btn('Плати 50€','payJailFine',[],'',me.money<50)}${me.jailCards?btn('🔓 Карта','useJailCard'):''}</div>`:'');
+    else h=`<h4>${me.money<0?'⚠️ Балансът е отрицателен — продай или ипотекирай':'Готов ли си?'}</h4>${btn('Край на хода','endTurn',[],'gold')}`;
+  }else h=`<div class="muted">Ход на ${cur?esc(cur.piece+' '+cur.name):'...'}. Изчакай реда си.</div>`;
+  if(S.players.length<2)h+=`<div class="muted">Чакаш други играчи — кодът на стаята е <b>${esc(S.id)}</b>.</div>`;
+  A.innerHTML=h;A.querySelectorAll('button').forEach((b,i)=>b.onclick=binds[i]);
+  if(!busy)$('#hint').textContent=mine?'':cur?`На ход: ${cur.piece} ${cur.name}`:'';
+}
+function renderLog(){$('#log').innerHTML=S.logs.slice(-40).reverse().map(l=>`<div>${esc(l)}</div>`).join('')}
+socket.on('hoodReaction',({playerId,emoji})=>{const el=$(`.mn[data-id="${playerId}"]`);const r=el?el.getBoundingClientRect():{left:innerWidth/2,top:innerHeight/2};
+  const f=document.createElement('div');f.className='float';f.textContent=emoji;f.style.left=r.left+'px';f.style.top=r.top+'px';document.body.appendChild(f);setTimeout(()=>f.remove(),1600)});
+
+/* ---------- модали ---------- */
+function openModal(html,fn){modalFn=fn||null;const m=$('#modal');m.hidden=false;m.innerHTML=`<div class="sheet">${html}<button id="x">Затвори</button></div>`;
+  $('#x').onclick=closeModal;m.onclick=e=>{if(e.target===m)closeModal()}}
+function closeModal(){$('#modal').hidden=true;modalFn=null}
+function tileInfo(id){const t=S.board[id];let h=`<h3>${t.icon||ICON[t.type]||''} ${esc(t.name)}</h3>`;
+  if(t.price)h+=`<div>Цена: <b>${t.price}€</b> · Ипотека: ${t.price/2}€</div>`;
+  if(t.type==='prop')h+=`<div>Наем: ${t.baseRent}€ (двоен при пълен цвят)</div><div class="muted">С 1/2/3/4 къщи: ${t.rents.slice(0,4).join(' / ')}€ · Хотел: ${t.rents[4]}€</div><div class="muted">Къща: ${t.buildCost}€</div>`;
+  if(t.type==='railroad')h+=`<div class="muted">Наем 25/50/100/200€ според броя дилъри.</div>`;
+  if(t.type==='utility')h+=`<div class="muted">Наем 4× или 10× зара (с двата).</div>`;
+  if(t.owner)h+=`<div>Собственик: <b>${esc(t.ownerPiece)} ${esc(t.ownerName)}</b>${t.mortgaged?' (ипотекиран)':''}</div>`;
+  openModal(h)}
+function propsModal(){
+  const mk=()=>{const mine=S.board.filter(t=>t.owner===socket.id);
+    return `<h3>Моите имоти</h3>`+(mine.map(t=>`<div class="prow"><span class="dot" style="background:${t.color}"></span><span class="nm">${esc(t.name)} ${t.houses?(t.houses===5?'🏨':'🏠'.repeat(t.houses)):''}${t.mortgaged?' 🔒':''}</span>
+      ${t.type==='prop'?`<button data-e="buildHouse" data-i="${t.id}">＋</button><button data-e="sellHouse" data-i="${t.id}">−</button>`:''}
+      <button data-e="toggleMortgage" data-i="${t.id}">${t.mortgaged?'Откупи':'Ипотека'}</button></div>`).join('')||'<div class="muted">Още нямаш имоти.</div>')};
+  const draw=()=>{openModal(mk(),draw);$('.sheet').onclick=e=>{const b=e.target.closest('[data-e]');if(b)socket.emit(b.dataset.e,+b.dataset.i)}};draw()}
+function tradeModal(){
+  const others=S.players.filter(p=>p.id!==socket.id);if(!others.length)return toast('Няма с кого да търгуваш.');
+  const opt=(arr)=>`<option value="">— нищо —</option>`+arr.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');
+  openModal(`<h3>Предложи сделка</h3><label>С кого<select id="tp">${others.map(p=>`<option value="${p.id}">${esc(p.piece+' '+p.name)}</option>`).join('')}</select></label>
+    <label>Даваш имот<select id="to">${opt(S.board.filter(t=>t.owner===socket.id&&!t.houses))}</select></label><label>Даваш пари (€)<input id="oc" type="number" min="0" value="0"></label>
+    <label>Искаш имот<select id="tr"></select></label><label>Искаш пари (€)<input id="rc" type="number" min="0" value="0"></label><button id="send" class="gold">Изпрати</button>`);
+  const fill=()=>$('#tr').innerHTML=opt(S.board.filter(t=>t.owner===$('#tp').value&&!t.houses));fill();$('#tp').onchange=fill;
+  $('#send').onclick=()=>{socket.emit('proposeTrade',{toPlayerId:$('#tp').value,offeredTileId:$('#to').value,requestedTileId:$('#tr').value,offeredCash:+$('#oc').value,requestedCash:+$('#rc').value});closeModal()}}
+$('#tools').onclick=e=>{const t=e.target.dataset.t;if(!S||!t)return;
+  if(t==='props')propsModal();else if(t==='trade')tradeModal();else if(confirm('Сигурен ли си, че обявяваш фалит?'))socket.emit('declareBankruptcy')};
