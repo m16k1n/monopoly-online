@@ -2,6 +2,7 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const path = require('path');
+const crypto = require('crypto');
 
 const app = express();
 const server = http.createServer(app);
@@ -15,7 +16,7 @@ const BOARD_TEMPLATE = [
   { id: 2, name: "Обществен трезор", type: "chest" },
   { id: 3, name: "Надежда", type: "prop", group: "brown", price: 60, buildCost: 50, baseRent: 4, rents: [20, 60, 180, 320, 450], color: "#8B4513" },
   { id: 4, name: "Подоходен данък", type: "tax", amount: 200 },
-  { id: 5, name: "Централна гара", type: "railroad", group: "railroad", price: 200, color: "#34495e" },
+  { id: 5, name: "Дилър Център", type: "railroad", group: "railroad", price: 200, color: "#34495e" },
   { id: 6, name: "Младост 1", type: "prop", group: "lightblue", price: 100, buildCost: 50, baseRent: 6, rents: [30, 90, 270, 400, 550], color: "#00a8ff" },
   { id: 7, name: "Шанс", type: "chance" },
   { id: 8, name: "Младост 3", type: "prop", group: "lightblue", price: 100, buildCost: 50, baseRent: 6, rents: [30, 90, 270, 400, 550], color: "#00a8ff" },
@@ -25,7 +26,7 @@ const BOARD_TEMPLATE = [
   { id: 12, name: "Електроразпределение", type: "utility", group: "utility", price: 150, color: "#7f8fa6" },
   { id: 13, name: "Хиподрума", type: "prop", group: "pink", price: 140, buildCost: 100, baseRent: 10, rents: [50, 150, 450, 625, 750], color: "#e84393" },
   { id: 14, name: "Белите брези", type: "prop", group: "pink", price: 160, buildCost: 100, baseRent: 12, rents: [60, 180, 500, 700, 900], color: "#e84393" },
-  { id: 15, name: "Северна гара", type: "railroad", group: "railroad", price: 200, color: "#34495e" },
+  { id: 15, name: "Дилър Север", type: "railroad", group: "railroad", price: 200, color: "#34495e" },
   { id: 16, name: "Гео Милев", type: "prop", group: "orange", price: 180, buildCost: 100, baseRent: 14, rents: [70, 200, 550, 750, 950], color: "#e67e22" },
   { id: 17, name: "Обществен трезор", type: "chest" },
   { id: 18, name: "Редута", type: "prop", group: "orange", price: 180, buildCost: 100, baseRent: 14, rents: [70, 200, 550, 750, 950], color: "#e67e22" },
@@ -35,7 +36,7 @@ const BOARD_TEMPLATE = [
   { id: 22, name: "Шанс", type: "chance" },
   { id: 23, name: "Яворов", type: "prop", group: "red", price: 220, buildCost: 150, baseRent: 18, rents: [90, 250, 700, 875, 1050], color: "#e74c3c" },
   { id: 24, name: "Иван Вазов", type: "prop", group: "red", price: 240, buildCost: 150, baseRent: 20, rents: [100, 300, 750, 925, 1100], color: "#e74c3c" },
-  { id: 25, name: "Западна гара", type: "railroad", group: "railroad", price: 200, color: "#34495e" },
+  { id: 25, name: "Дилър Запад", type: "railroad", group: "railroad", price: 200, color: "#34495e" },
   { id: 26, name: "Оборище", type: "prop", group: "yellow", price: 260, buildCost: 150, baseRent: 22, rents: [110, 330, 800, 975, 1150], color: "#f1c40f" },
   { id: 27, name: "Японски квартал", type: "prop", group: "yellow", price: 260, buildCost: 150, baseRent: 22, rents: [110, 330, 800, 975, 1150], color: "#f1c40f" },
   { id: 28, name: "Водоснабдяване", type: "utility", group: "utility", price: 150, color: "#7f8fa6" },
@@ -45,7 +46,7 @@ const BOARD_TEMPLATE = [
   { id: 32, name: "Драгалевци", type: "prop", group: "green", price: 300, buildCost: 200, baseRent: 26, rents: [130, 390, 900, 1100, 1275], color: "#27ae60" },
   { id: 33, name: "Обществен трезор", type: "chest" },
   { id: 34, name: "Симеоново", type: "prop", group: "green", price: 320, buildCost: 200, baseRent: 28, rents: [150, 450, 1000, 1200, 1400], color: "#27ae60" },
-  { id: 35, name: "Южна гара", type: "railroad", group: "railroad", price: 200, color: "#34495e" },
+  { id: 35, name: "Дилър Юг", type: "railroad", group: "railroad", price: 200, color: "#34495e" },
   { id: 36, name: "Шанс", type: "chance" },
   { id: 37, name: "Докторски паметник", type: "prop", group: "darkblue", price: 350, buildCost: 200, baseRent: 35, rents: [175, 500, 1100, 1300, 1500], color: "#2980b9" },
   { id: 38, name: "Данък Лукс", type: "tax", amount: 100 },
@@ -78,6 +79,13 @@ const PIECE_CONFIG = [
 ];
 
 const rooms = {};
+
+function publicRoomState(room) {
+  return {
+    ...room,
+    players: room.players.map(({ resumeToken, ...player }) => ({ ...player }))
+  };
+}
 
 function initBoard() {
   return BOARD_TEMPLATE.map(t => ({
@@ -261,9 +269,10 @@ function advanceTurn(room) {
 }
 
 io.on("connection", (socket) => {
-  socket.on("joinRoom", ({ roomId, playerName, selectedPiece }) => {
+  socket.on("joinRoom", ({ roomId, playerName, selectedPiece, resumeToken }) => {
     const cleanRoom = (roomId || "").trim();
     const cleanName = (playerName || "").trim();
+    const cleanToken = typeof resumeToken === "string" ? resumeToken : "";
     if (!cleanRoom || !cleanName) {
       socket.emit("errorMsg", "Въведи име и код на стая.");
       return;
@@ -283,6 +292,30 @@ io.on("connection", (socket) => {
     }
 
     const room = rooms[cleanRoom];
+    const returningPlayer = cleanToken ? room.players.find(p => p.resumeToken === cleanToken) : null;
+
+    if (returningPlayer) {
+      const oldId = returningPlayer.id;
+      room.board.forEach(tile => { if (tile.owner === oldId) tile.owner = socket.id; });
+      if (room.auction) {
+        room.auction.activeBidders = room.auction.activeBidders.map(id => id === oldId ? socket.id : id);
+        if (room.auction.highestBidderId === oldId) room.auction.highestBidderId = socket.id;
+      }
+      if (room.pendingTrade) {
+        if (room.pendingTrade.fromId === oldId) room.pendingTrade.fromId = socket.id;
+        if (room.pendingTrade.toId === oldId) room.pendingTrade.toId = socket.id;
+      }
+      returningPlayer.id = socket.id;
+      returningPlayer.disconnected = false;
+      returningPlayer.name = cleanName || returningPlayer.name;
+      socket.join(cleanRoom);
+      socket.roomId = cleanRoom;
+      room.logs.push(`🔄 ${returningPlayer.piece} ${returningPlayer.name} се върна в играта.`);
+      socket.emit("resumeSession", { roomId: cleanRoom, resumeToken: returningPlayer.resumeToken });
+      io.to(cleanRoom).emit("updateState", publicRoomState(room));
+      return;
+    }
+
     if (room.players.length >= 4) {
       socket.emit("errorMsg", "Стаята е пълна (макс. 4 играчи).");
       return;
@@ -299,6 +332,8 @@ io.on("connection", (socket) => {
 
     const player = {
       id: socket.id,
+      resumeToken: cleanToken || crypto.randomBytes(24).toString("hex"),
+      disconnected: false,
       name: cleanName,
       money: 1500,
       pos: 0,
@@ -319,7 +354,8 @@ io.on("connection", (socket) => {
     socket.roomId = cleanRoom;
 
     room.logs.push(`✅ ${player.piece} ${player.name} влезе в играта.`);
-    io.to(cleanRoom).emit("updateState", room);
+    socket.emit("resumeSession", { roomId: cleanRoom, resumeToken: player.resumeToken });
+    io.to(cleanRoom).emit("updateState", publicRoomState(room));
   });
 
   socket.on("useJailCard", () => {
@@ -333,7 +369,7 @@ io.on("connection", (socket) => {
     player.jailTurns = 0;
     player.pos = 10;
     room.logs.push(`🔓 ${player.piece} ${player.name} използва карта „Изход от затвора“.`);
-    io.to(room.id).emit("updateState", room);
+    io.to(room.id).emit("updateState", publicRoomState(room));
   });
 
   socket.on("payJailFine", () => {
@@ -347,7 +383,7 @@ io.on("connection", (socket) => {
     player.jailTurns = 0;
     player.pos = 10;
     room.logs.push(`💶 ${player.piece} ${player.name} плати 50€ глоба и излезе от затвора.`);
-    io.to(room.id).emit("updateState", room);
+    io.to(room.id).emit("updateState", publicRoomState(room));
   });
 
   socket.on("rollDice", () => {
@@ -388,7 +424,7 @@ io.on("connection", (socket) => {
           room.logs.push(`⛓️ ${player.piece} ${player.name} хвърли ${d1} + ${d2} = ${total} (не е чифт) и остава в затвора (${player.jailTurns}/3) без местене.`);
         }
       }
-      io.to(room.id).emit("updateState", room);
+      io.to(room.id).emit("updateState", publicRoomState(room));
       return;
     }
 
@@ -397,7 +433,7 @@ io.on("connection", (socket) => {
       if (player.doublesCount >= 3) {
         room.logs.push(`🚨 ${player.piece} ${player.name} хвърли 3 поредни чифта (${d1} + ${d2} = ${total})!`);
         sendToJail(room, player);
-        io.to(room.id).emit("updateState", room);
+        io.to(room.id).emit("updateState", publicRoomState(room));
         return;
       }
     } else {
@@ -416,7 +452,7 @@ io.on("connection", (socket) => {
 
     resolveTileLanding(room, player, total);
     player.hasRolled = !(isDouble && !player.inJail);
-    io.to(room.id).emit("updateState", room);
+    io.to(room.id).emit("updateState", publicRoomState(room));
   });
 
   socket.on("buyProperty", () => {
@@ -436,7 +472,7 @@ io.on("connection", (socket) => {
     tile.ownerName = player.name;
     player.pendingBuyDecision = false;
     room.logs.push(`🏠 ${player.piece} ${player.name} купи ${tile.name} за ${tile.price}€.`);
-    io.to(room.id).emit("updateState", room);
+    io.to(room.id).emit("updateState", publicRoomState(room));
   });
 
   socket.on("declineProperty", () => {
@@ -449,7 +485,7 @@ io.on("connection", (socket) => {
     player.pendingBuyDecision = false;
     room.logs.push(`🚫 ${player.piece} ${player.name} отказа да купи ${tile.name}.`);
     launchAuction(room, tile);
-    io.to(room.id).emit("updateState", room);
+    io.to(room.id).emit("updateState", publicRoomState(room));
   });
 
   socket.on("placeBid", (increment) => {
@@ -474,7 +510,7 @@ io.on("connection", (socket) => {
     room.logs.push(`💰 ${player.piece} ${player.name} наддава ${newBid}€ за ${auc.tileName}.`);
 
     checkAuctionFinish(room);
-    io.to(room.id).emit("updateState", room);
+    io.to(room.id).emit("updateState", publicRoomState(room));
   });
 
   socket.on("passAuction", () => {
@@ -489,7 +525,7 @@ io.on("connection", (socket) => {
     room.logs.push(`🏳️ ${player.piece} ${player.name} се оттегли от търга.`);
 
     checkAuctionFinish(room);
-    io.to(room.id).emit("updateState", room);
+    io.to(room.id).emit("updateState", publicRoomState(room));
   });
 
   socket.on("buildHouse", (tileId) => {
@@ -514,7 +550,7 @@ io.on("connection", (socket) => {
     tile.houses += 1;
     const label = tile.houses === 5 ? "ХОТЕЛ" : `къща (${tile.houses}/4)`;
     room.logs.push(`🏗️ ${player.piece} ${player.name} построи ${label} на ${tile.name} за ${tile.buildCost}€.`);
-    io.to(room.id).emit("updateState", room);
+    io.to(room.id).emit("updateState", publicRoomState(room));
   });
 
   socket.on("sellHouse", (tileId) => {
@@ -537,7 +573,7 @@ io.on("connection", (socket) => {
     tile.houses -= 1;
     player.money += refund;
     room.logs.push(`🔨 ${player.piece} ${player.name} продаде сграда на ${tile.name} (+${refund}€).`);
-    io.to(room.id).emit("updateState", room);
+    io.to(room.id).emit("updateState", publicRoomState(room));
   });
 
   socket.on("toggleMortgage", (tileId) => {
@@ -568,7 +604,7 @@ io.on("connection", (socket) => {
       tile.mortgaged = false;
       room.logs.push(`📈 ${player.piece} ${player.name} откупи ипотеката на ${tile.name} за ${redeemCost}€.`);
     }
-    io.to(room.id).emit("updateState", room);
+    io.to(room.id).emit("updateState", publicRoomState(room));
   });
 
   socket.on("proposeTrade", ({ toPlayerId, offeredTileId, requestedTileId, offeredCash, requestedCash }) => {
@@ -610,7 +646,7 @@ io.on("connection", (socket) => {
     };
 
     room.logs.push(`🤝 ${fromPlayer.piece} ${fromPlayer.name} предложи сделка на ${toPlayer.piece} ${toPlayer.name}.`);
-    io.to(room.id).emit("updateState", room);
+    io.to(room.id).emit("updateState", publicRoomState(room));
   });
 
   socket.on("respondTrade", (accept) => {
@@ -625,13 +661,13 @@ io.on("connection", (socket) => {
 
     if (!accept) {
       room.logs.push(`❌ ${toPlayer ? toPlayer.name : "Играчът"} отказа сделката.`);
-      io.to(room.id).emit("updateState", room);
+      io.to(room.id).emit("updateState", publicRoomState(room));
       return;
     }
 
     if (!fromPlayer || !toPlayer || fromPlayer.money < trade.offeredCash || toPlayer.money < trade.requestedCash) {
       room.logs.push(`⚠️ Сделката се провали – недостатъчно средства.`);
-      io.to(room.id).emit("updateState", room);
+      io.to(room.id).emit("updateState", publicRoomState(room));
       return;
     }
 
@@ -640,7 +676,7 @@ io.on("connection", (socket) => {
 
     if ((tOff && tOff.owner !== fromPlayer.id) || (tReq && tReq.owner !== toPlayer.id)) {
       room.logs.push(`⚠️ Сделката се провали – промяна в собствеността.`);
-      io.to(room.id).emit("updateState", room);
+      io.to(room.id).emit("updateState", publicRoomState(room));
       return;
     }
 
@@ -661,7 +697,7 @@ io.on("connection", (socket) => {
     }
 
     room.logs.push(`✅ Сделката между ${fromPlayer.piece} ${fromPlayer.name} и ${toPlayer.piece} ${toPlayer.name} е приключена!`);
-    io.to(room.id).emit("updateState", room);
+    io.to(room.id).emit("updateState", publicRoomState(room));
   });
 
   socket.on("declareBankruptcy", () => {
@@ -701,7 +737,7 @@ io.on("connection", (socket) => {
       return;
     }
 
-    io.to(room.id).emit("updateState", room);
+    io.to(room.id).emit("updateState", publicRoomState(room));
   });
 
   socket.on("endTurn", () => {
@@ -716,39 +752,18 @@ io.on("connection", (socket) => {
     }
 
     advanceTurn(room);
-    io.to(room.id).emit("updateState", room);
+    io.to(room.id).emit("updateState", publicRoomState(room));
   });
 
   socket.on("disconnect", () => {
     const room = rooms[socket.roomId];
     if (!room) return;
-    const idx = room.players.findIndex(p => p.id === socket.id);
-    if (idx !== -1) {
-      const left = room.players[idx];
-      room.board.forEach(tile => {
-        if (tile.owner === left.id) {
-          tile.owner = null;
-          tile.ownerColor = null;
-          tile.ownerPiece = null;
-          tile.ownerName = null;
-          tile.houses = 0;
-          tile.mortgaged = false;
-        }
-      });
-      room.players.splice(idx, 1);
-      room.logs.push(`🚪 ${left.piece} ${left.name} се разкачи.`);
-      if (room.auction) {
-        room.auction.activeBidders = room.auction.activeBidders.filter(id => id !== left.id);
-        checkAuctionFinish(room);
-      }
-      if (room.players.length > 0) {
-        room.turnIndex = room.turnIndex % room.players.length;
-        room.players[room.turnIndex].hasRolled = false;
-        io.to(room.id).emit("updateState", room);
-      } else {
-        delete rooms[socket.roomId];
-      }
-    }
+    const player = room.players.find(p => p.id === socket.id);
+    if (!player) return;
+
+    player.disconnected = true;
+    room.logs.push(`📡 ${player.piece} ${player.name} загуби връзка. Мястото и имотите му са запазени.`);
+    io.to(room.id).emit("updateState", publicRoomState(room));
   });
 });
 
