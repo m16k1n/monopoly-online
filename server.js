@@ -292,6 +292,8 @@ function advanceTurn(room) {
 }
 
 io.on("connection", (socket) => {
+  let lastReaction=0;
+  socket.on('hoodReaction', emoji=>{const room=rooms[socket.roomId];if(!room||!room.players.some(p=>p.id===socket.id)||!['😂','🤡','💸','😎','😭','😡'].includes(emoji)||Date.now()-lastReaction<1800)return;lastReaction=Date.now();io.to(room.id).emit('hoodReaction',{playerId:socket.id,emoji});});
   socket.on("joinRoom", ({ roomId, playerName, selectedPiece, resumeToken }) => {
     const cleanRoom = (roomId || "").trim();
     const cleanName = (playerName || "").trim();
