@@ -54,21 +54,31 @@ const BOARD_TEMPLATE = [
 ];
 
 const CHANCE_CARDS = [
-  { text: "Придвижете се до СТАРТ и вземете 200€.", action: "moveTo", target: 0, passStart: true },
-  { text: "Отидете в затвора директно. Не преминавате през СТАРТ.", action: "jail" },
-  { text: "Банката ви изплаща дивидент от 50€.", action: "money", amount: 50 },
-  { text: "Платете глоба за превишена скорост 15€.", action: "money", amount: -15 },
-  { text: "Върнете се 3 полета назад.", action: "moveBack", steps: 3 },
-  { text: "Получавате карта „Изход от затвора“.", action: "jailCard" }
+  { text: "Ухапа те квартално куче. Ваксина и превръзка: плати 50€.", action: "money", amount: -50 },
+  { text: "Клошар те обърка с банкомат и ти измъкна 100€.", action: "money", amount: -100 },
+  { text: "Таксиджията ти върна рестото два пъти. Получаваш 30€.", action: "money", amount: 30 },
+  { text: "Съседът ти върна стар дълг. Получаваш 75€.", action: "money", amount: 75 },
+  { text: "Паркира на забранено място. Плати глоба 40€.", action: "money", amount: -40 },
+  { text: "Изпусна телефона си в шахта. Ремонтът струва 80€.", action: "money", amount: -80 },
+  { text: "Помогна на възрастен човек с покупките. Получаваш 50€ бакшиш.", action: "money", amount: 50 },
+  { text: "Поръча дюнер за компанията. Плати 60€.", action: "money", amount: -60 },
+  { text: "Намери забравен портфейл и го върна. Получаваш 100€ награда.", action: "money", amount: 100 },
+  { text: "Полицията те прибира заради шумно парти. Отиди в затвора.", action: "jail" },
+  { text: "Придвижи се до СТАРТ и вземи 200€.", action: "moveTo", target: 0, passStart: true },
+  { text: "Върни се 3 полета назад – забрави си ключовете.", action: "moveBack", steps: 3 }
 ];
 
 const CHEST_CARDS = [
-  { text: "Банкова грешка във ваша полза – получете 200€.", action: "money", amount: 200 },
-  { text: "Лекарска такса – платете 50€.", action: "money", amount: -50 },
-  { text: "Продажба на акции – получавате 45€.", action: "money", amount: 45 },
-  { text: "Празничен бонус – получавате 100€.", action: "money", amount: 100 },
-  { text: "Отидете в затвора директно.", action: "jail" },
-  { text: "Получавате карта „Изход от затвора“.", action: "jailCard" }
+  { text: "Банката обърка сметките и ти преведе 150€. Не задавай въпроси.", action: "money", amount: 150 },
+  { text: "Спука гума на дупка. Плати 70€ за ремонт.", action: "money", amount: -70 },
+  { text: "Организира квартално парти. Съседите събраха 40€ за теб.", action: "money", amount: 40 },
+  { text: "Поръча кафе за всички по погрешка. Плати 35€.", action: "money", amount: -35 },
+  { text: "Продаде стария си велосипед. Получаваш 90€.", action: "money", amount: 90 },
+  { text: "Забрави си портфейла в такси. Загуби 60€.", action: "money", amount: -60 },
+  { text: "Спечели кварталния турнир по табла. Получаваш 100€.", action: "money", amount: 100 },
+  { text: "Домоуправителят събра извънредна такса. Плати 50€.", action: "money", amount: -50 },
+  { text: "Отиди в затвора директно.", action: "jail" },
+  { text: "Получаваш карта „Изход от затвора“.", action: "jailCard" }
 ];
 
 const PIECE_CONFIG = [
