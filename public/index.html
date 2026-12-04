@@ -181,7 +181,46 @@
     @keyframes streetDiceRoll { 0%{transform:translateY(0) rotate(0) scale(1)} 16%{transform:translateY(-25px) rotate(125deg) scale(1.14)} 34%{transform:translateY(6px) rotate(260deg) scale(.96)} 52%{transform:translateY(-18px) rotate(430deg) scale(1.09)} 72%{transform:translateY(3px) rotate(560deg) scale(.99)} 100%{transform:translateY(0) rotate(720deg) scale(1)} }
     @media(max-width:900px){ body{padding:8px !important} #game{gap:10px !important} .board-grid{padding:5px !important} .tile{min-height:70px !important;padding:4px !important} .tile-name{font-size:9px !important} }
 
-  </style>
+
+
+    /* Street Edition interaction pass */
+    .sidebar .card, .sidebar .card * { color: #252b30; }
+    .sidebar .card { background: #f7f3eb !important; }
+    .sidebar .card h4 { color: #6d2836 !important; }
+    .sidebar input, .sidebar select {
+      background: #fffdf8 !important; color: #252b30 !important;
+      border: 1px solid #cfc6b8 !important;
+    }
+    #playersList .player-row { background: #fffdf8 !important; color: #252b30 !important; }
+    #playersList .player-row strong { color: #252b30 !important; }
+    #logs { background: #fffdf8 !important; color: #252b30 !important; border: 1px solid #d7d0c4 !important; }
+    #logs div { color: #343a40 !important; }
+    .sidebar #btnRoll, .sidebar #btnEnd { display: none !important; }
+    .center-action-message {
+      width: min(100%, 520px); min-height: 48px; display:flex; align-items:center;
+      justify-content:center; text-align:center; padding: 10px 14px; margin-top: 2px;
+      border-radius: 9px; background:#f2eadc; border:1px solid #d7c6a5;
+      color:#343a40; font-size:14px; line-height:1.35; font-weight:700;
+    }
+    .center-primary {
+      min-width: 220px; padding: 13px 22px; border-radius: 10px;
+      background:#263b4a; color:#fff; font-size:15px; font-weight:800;
+      border:1px solid #b89a65; box-shadow:0 5px 12px #17212b24;
+    }
+    .center-primary:hover:not(:disabled) { background:#344f61; }
+    .center-end { background:#6d2836; }
+    .center-end:hover:not(:disabled) { background:#813747; }
+    .dice-clickable { cursor:pointer; padding:8px 14px; border-radius:14px; transition:transform .15s, background .15s; }
+    .dice-clickable:hover { transform:translateY(-3px); background:#e9dfcf; }
+    .center-hint { color:#656b70; font-size:11px; text-align:center; }
+    #eventOverlay { display:none !important; }
+    .tile[title] { cursor:help; }
+    .piece-option.selected { color:#222 !important; }
+    @media(max-width:900px) {
+      .center-primary { width:100%; min-width:0; }
+      .center-action-message { font-size:12px; }
+    }
+\n  </style>
 </head>
 <body>
   <div id="connectionBanner" class="connection-banner" aria-live="polite"></div>
@@ -296,31 +335,29 @@
     function closeEvent() {
       document.getElementById("eventOverlay").classList.remove("show");
     }
+    let latestActionMessage = "Избери заровете, за да започнеш хода.";
     function showEvent(messages) {
-      const text = messages.slice(-3).join("\\n");
-      const all = text.toLowerCase();
-      let icon = "✦";
-      if (all.includes("карта") || all.includes("шанс") || all.includes("трезор")) icon = "🎴";
-      else if (all.includes("плати") || all.includes("€")) icon = "💸";
-      else if (all.includes("купи") || all.includes("имот")) icon = "🏙️";
-      else if (all.includes("затвор")) icon = "⛓️";
-      else if (all.includes("търг")) icon = "🔨";
-      document.getElementById("eventIcon").textContent = icon;
-      document.getElementById("eventTitle").textContent =
-        all.includes("карта") || all.includes("шанс") ? "КАРТА И СЪБИТИЕ" :
-        all.includes("търг") ? "НОВ ТЪРГ" :
-        all.includes("затвор") ? "АРЕСТ" :
-        all.includes("купи") ? "НОВА СОБСТВЕНОСТ" : "ХОДЪТ Е ИЗИГРАН";
-      document.getElementById("eventText").textContent = text;
-      document.getElementById("eventOverlay").classList.add("show");
+      const text = messages.slice(-2).join("  •  ");
+      latestActionMessage = text || latestActionMessage;
+      const messageEl = document.getElementById("centerActionMessage");
+      if (messageEl) messageEl.textContent = latestActionMessage;
+      // Събитията вече се показват в центъра на дъската, без блокиращ popup.
     }
 
+    const PIECE_COLORS = { "🚗": "#e74c3c", "🎩": "#3498db", "🐕": "#2ecc71", "👑": "#f39c12" };
     function pickPiece(piece) {
       selectedPiece = piece;
       document.querySelectorAll("#piecePicker .piece-option").forEach(btn => {
-        btn.classList.toggle("selected", btn.dataset.piece === piece);
+        const selected = btn.dataset.piece === piece;
+        const color = PIECE_COLORS[btn.dataset.piece] || "#d5bd8c";
+        btn.classList.toggle("selected", selected);
+        btn.style.setProperty("--piece-color", color);
+        btn.style.borderColor = selected ? color : "#d9d2c6";
+        btn.style.background = selected ? `${color}22` : "#fff";
+        btn.style.boxShadow = selected ? `0 0 0 2px ${color}55` : "none";
       });
     }
+    pickPiece(selectedPiece);
 
     const PIP_PATTERNS = {
       1: [4],
@@ -330,6 +367,11 @@
       5: [0, 2, 4, 6, 8],
       6: [0, 2, 3, 5, 6, 8]
     };
+
+    function rollFromDice() {
+      const trigger = document.getElementById("centerRollButton");
+      if (trigger && !trigger.disabled) socket.emit("rollDice");
+    }
 
     function renderDieHtml(value, rolling) {
       const safeVal = Number(value) >= 1 && Number(value) <= 6 ? Number(value) : 1;
@@ -404,6 +446,32 @@
       });
     }
 
+    function tileHoverDetails(tile, board) {
+      const lines = [`${tile.name}`, `Покупна цена: ${tile.price || "—"}€`];
+      if (tile.type === "prop") {
+        const sameGroup = board.filter(t => t.group === tile.group);
+        const ownsGroup = sameGroup.length > 0 && sameGroup.every(t => t.owner && t.owner === tile.owner);
+        lines.push(`Наем без сгради: ${tile.baseRent || 0}€${ownsGroup ? " (с пълен комплект: " + (tile.baseRent * 2) + "€)" : ""}`);
+        if (Array.isArray(tile.rents)) {
+          lines.push(`Наем с 1 къща: ${tile.rents[0]}€`);
+          lines.push(`Наем с 2 къщи: ${tile.rents[1]}€`);
+          lines.push(`Наем с 3 къщи: ${tile.rents[2]}€`);
+          lines.push(`Наем с 4 къщи: ${tile.rents[3]}€`);
+          lines.push(`Наем с хотел: ${tile.rents[4]}€`);
+        }
+        lines.push(`Построяване на къща: ${tile.buildCost}€`);
+        lines.push(`Хотел: след 4 къщи; цена ${tile.buildCost}€`);
+      } else if (tile.type === "railroad") {
+        lines.push("Наем: 25€ / 50€ / 100€ / 200€ според броя дилъри");
+      } else if (tile.type === "utility") {
+        lines.push("Наем: 4× зарове (1 обект) или 10× зарове (2 обекта)");
+      }
+      if (tile.ownerName) lines.push(`Собственик: ${tile.ownerName}`);
+      if (tile.houses) lines.push(tile.houses === 5 ? "Построен хотел" : `Построени къщи: ${tile.houses}`);
+      if (tile.mortgaged) lines.push("ИПОТЕКИРАН");
+      return lines.join("\\n");
+    }
+
     socket.on("updateState", (room) => {
       if (hasReceivedFirstState && room.logs && room.logs.length > lastLogCount) {
         showEvent(room.logs.slice(lastLogCount));
@@ -436,7 +504,10 @@
       const diceOwnerLabel = displayedRoll
         ? `${displayedRoll.piece || ""} ${displayedRoll.playerName || ""}`.trim()
         : "Все още няма хвърляне";
-
+      const myTurnForCenter = Boolean(currentPlayer && me && currentPlayer.id === myId);
+      const decisionForCenter = Boolean(myTurnForCenter && me && me.pendingBuyDecision && !room.auction);
+      const canRollCenter = Boolean(myTurnForCenter && me && !me.hasRolled && !decisionForCenter && !room.pendingTrade && !room.auction);
+      const canEndCenter = Boolean(myTurnForCenter && me && (me.hasRolled || me.inJail) && !decisionForCenter && me.money >= 0 && !room.pendingTrade && !room.auction);
       let auctionHtml = "";
       if (room.auction && me) {
         const auc = room.auction;
@@ -481,16 +552,19 @@
           <span>На ход: <strong style="color:#fbc531;">${currentPlayer ? currentPlayer.piece + " " + currentPlayer.name : "-"}</strong></span>
         </div>
         <div class="dice-stage">
-          <div class="dice-row">
+          <div id="centerActionMessage" class="center-action-message" aria-live="polite">${latestActionMessage}</div>
+          <div class="dice-row ${canRollCenter ? "dice-clickable" : ""}" ${canRollCenter ? 'role="button" tabindex="0" onclick="rollFromDice()" onkeydown="if(event.key===\'Enter\'||event.key===\' \')rollFromDice()"' : ""} aria-label="Зарове">
             ${renderDieHtml(d1, shouldAnimateRoll)}
             ${renderDieHtml(d2, shouldAnimateRoll)}
           </div>
           <div class="dice-summary">Последно хвърляне: ${diceOwnerLabel}</div>
           <div class="dice-summary">Зарове: ${d1} + ${d2} = ${exactSum}</div>
+          ${canRollCenter ? `<button id="centerRollButton" class="center-primary" onclick="socket.emit('rollDice')">🎲 Хвърли заровете</button>` : ""}
+          ${canEndCenter ? `<button id="centerEndButton" class="center-primary center-end" onclick="socket.emit('endTurn')">⏭️ Край на хода</button>` : ""}
         </div>
         ${auctionHtml}
-        <div style="font-size:11px; color:#94a3b8; text-align:center;">
-          В затвора оставаш на място без местене до хвърляне на чифт, глоба 50€ или карта
+        <div class="center-hint">
+          В затвора оставаш на място до хвърляне на чифт, глоба 50€ или карта
         </div>
       `;
       grid.appendChild(center);
@@ -500,6 +574,7 @@
         const div = document.createElement("div");
         const arrivedPlayers = room.players.filter(p => p.pos === tile.id && lastPositions[p.id] !== undefined && lastPositions[p.id] !== p.pos);
         div.className = `tile ${tile.mortgaged ? "mortgaged" : ""} ${arrivedPlayers.length ? "player-arrival" : ""}`;
+        div.title = tileHoverDetails(tile, room.board);
         div.style.gridRow = pos.row;
         div.style.gridColumn = pos.col;
         if (tile.ownerColor) div.style.borderColor = tile.ownerColor;
