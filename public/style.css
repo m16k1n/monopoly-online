@@ -60,6 +60,21 @@ h1,.logo{font:64px/1 'Bebas Neue',Impact,sans-serif;letter-spacing:3px;color:var
 #toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#3a1c18;border:1px solid var(--red);padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:.3s;z-index:20}#toast.on{opacity:1}
 .float{position:fixed;font-size:44px;animation:up 1.6s forwards;z-index:15;pointer-events:none}@keyframes up{to{transform:translateY(-120px);opacity:0}}
 @media(max-width:1000px){#game{flex-direction:column;height:auto;align-items:center}#board{--s:calc(100vw - 24px)}#side{width:100%;max-height:none}}
-[hidden] {
-    display: none !important;
-}
+
+/* Respect HTML visibility for login, game and cards. */
+[hidden] { display: none !important; }
+
+/* Widescreen: preserve the original side controls and board artwork. */
+#game{--stage:min(100vw,calc(100dvh * 16 / 9));width:var(--stage);height:calc(var(--stage) * 9 / 16);margin:auto;position:relative;top:50%;transform:translateY(-50%);padding:8px;gap:10px;flex-direction:row;align-items:stretch;}
+#boardwrap{flex:1;min-width:0;min-height:0;display:flex;align-items:stretch}
+#board{--s:calc(var(--stage) * 9 / 16 - 16px);width:100%;height:100%;grid-template:1.15fr repeat(9,1fr) 1.15fr/1.15fr repeat(9,1fr) 1.15fr;}
+#side{width:24%;min-width:0;max-height:100%;overflow:auto;gap:6px;}
+#tools{flex-wrap:wrap}#tools button{min-width:42px}
+.tile.prop{padding:2px}.tile .strip{height:auto;inset:auto;pointer-events:none}
+.tile.north.prop{padding-bottom:9px}.tile.north .strip{bottom:0;left:0;right:0;height:7px}
+.tile.south.prop{padding-top:9px}.tile.south .strip{top:0;left:0;right:0;height:7px}
+.tile.west.prop{padding-right:9px}.tile.west .strip{right:0;top:0;bottom:0;width:7px}
+.tile.east.prop{padding-left:9px}.tile.east .strip{left:0;top:0;bottom:0;width:7px}
+.tile .hs{top:8px;pointer-events:none}.tile.north .tokens{bottom:8px}
+#dice[aria-disabled=false]{cursor:pointer}#dice[aria-disabled=false]:hover{filter:drop-shadow(0 0 9px #d4a94f88)}#dice:focus-visible{outline:2px solid var(--gold);outline-offset:12px;border-radius:8px}
+@media(max-aspect-ratio: 1/1){#game{top:0;transform:none;width:100%;height:auto;flex-direction:column;--stage:100vw}#boardwrap{height:calc(100vw * 9 / 16);flex:none}#board{--s:100vw}#side{width:100%;max-height:none;overflow:visible}}

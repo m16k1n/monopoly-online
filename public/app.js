@@ -23,7 +23,7 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clea
 function xy(i){return i<=10?[11,11-i]:i<=20?[11-(i-10),1]:i<=30?[1,1+(i-20)]:[1+(i-30),11]}
 function buildBoard(){
   S.board.forEach(t=>{const [r,c]=xy(t.id),d=document.createElement('div');
-    d.className='tile'+(t.id%10==0?' corner':'')+(t.type==='prop'?' prop':'');d.id='t'+t.id;d.style.gridArea=`${r}/${c}`;
+    d.className='tile'+(t.id%10==0?' corner':'')+(t.type==='prop'?' prop':'');d.classList.add(r===1?'north':r===11?'south':c===1?'west':'east');d.id='t'+t.id;d.style.gridArea=`${r}/${c}`;
     d.innerHTML=(t.type==='prop'?`<div class="strip" style="background:${t.color}"></div><div class="hs"></div>`:'')+
       `<div class="ic">${t.icon||ICON[t.type]||''}</div><div class="nm">${esc(t.name)}</div><div class="pr">${t.price?t.price+'€':t.amount?'−'+t.amount+'€':''}</div><div class="tokens"></div>`;
     d.onclick=()=>tileInfo(t.id);$('#board').appendChild(d)});
@@ -65,7 +65,7 @@ socket.on('updateState',s=>{
   const first=!S;S=s;me=s.players.find(p=>p.id===socket.id);
   if(first){buildBoard();lastSeq=s.lastRoll?.seq??0;cardSeen=s.lastCard?.seq??-1;if(s.lastRoll)setDice(s.lastRoll.dice,false)}
   const r=s.lastRoll;
-  if(r&&r.seq>lastSeq){lastSeq=r.seq;animateRoll(r)}
+  if(r&&r.seq>lastSeq){rollPending=false;clearTimeout(rollTimer);lastSeq=r.seq;animateRoll(r)}
   renderAll();
 });
 function renderAll(){renderBoard();renderPlayers();renderActions();renderLog();showCard();if(modalFn&&!$('#modal').hidden)modalFn()}
@@ -80,10 +80,19 @@ function renderPlayers(){
 }
 function tween(p){const el=$(`.mn[data-id="${p.id}"]`),from=shownMoney[p.id]??p.money,to=p.money;if(!el||from===to){shownMoney[p.id]=to;return}
   const t0=performance.now();(function f(t){const k=Math.min(1,(t-t0)/700),v=Math.round(from+(to-from)*k);shownMoney[p.id]=v;el.textContent=v+'€';if(k<1)requestAnimationFrame(f)})(t0)}
-const E=(ev,...a)=>()=>socket.emit(ev,...a);
+let rollPending=false, rollTimer;
+function canRoll(){return !!(S&&me&&socket.connected&&!busy&&!rollPending&&!S.auction&&!S.pendingTrade&&S.players[S.turnIndex]?.id===socket.id&&!me.hasRolled&&!me.pendingBuyDecision)}
+function syncDice(){const ok=canRoll();$('#dice').setAttribute('aria-disabled',String(!ok));const b=$('#actions [data-roll]');if(b)b.disabled=!ok;}
+function requestRoll(){if(!canRoll())return;rollPending=true;syncDice();socket.emit('rollDice');clearTimeout(rollTimer);rollTimer=setTimeout(()=>{rollPending=false;syncDice()},2500)}
+$('#dice').onclick=requestRoll;
+$('#dice').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();requestRoll()}};
+socket.on('disconnect',syncDice);
+$('#fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){toast('Използвай F11 за цял екран.')}};
+document.addEventListener('fullscreenchange',()=>{$('#fullscreen').textContent=document.fullscreenElement?'⛶−':'⛶'});
+const E=(ev,...a)=>ev==='rollDice'?requestRoll:()=>socket.emit(ev,...a);
 function renderActions(){
   const A=$('#actions'),cur=S.players[S.turnIndex],mine=cur&&cur.id===socket.id,a=S.auction,tr=S.pendingTrade;let h='',binds=[];
-  const btn=(label,ev,args=[],cls='',dis=false)=>{binds.push(E(ev,...args));return `<button class="${cls}" ${dis?'disabled':''}>${label}</button>`};
+  const btn=(label,ev,args=[],cls='',dis=false)=>{binds.push(E(ev,...args));return `<button ${ev==='rollDice'?'data-roll':''} class="${cls}" ${dis?'disabled':''}>${label}</button>`};
   if(a){const inn=me&&a.activeBidders.includes(me.id);
     h=`<h4>🔨 Търг: ${esc(a.tileName)}</h4><div class="muted">Най-висока оферта: ${a.highestBid?a.highestBid+'€ — '+esc(a.highestBidderName):'няма'}</div>`+
       (inn?`<div class="row">${[10,50,100].map(n=>btn('+'+n+'€','placeBid',[n],'gold')).join('')}${btn('Пас','passAuction',[],'',a.highestBidderId===me.id)}</div>`:'<div class="muted">Ти не участваш в търга.</div>');
@@ -97,7 +106,7 @@ function renderActions(){
     else h=`<h4>${me.money<0?'⚠️ Балансът е отрицателен — продай или ипотекирай':'Готов ли си?'}</h4>${btn('Край на хода','endTurn',[],'gold')}`;
   }else h=`<div class="muted">Ход на ${cur?esc(cur.piece+' '+cur.name):'...'}. Изчакай реда си.</div>`;
   if(S.players.length<2)h+=`<div class="muted">Чакаш други играчи — кодът на стаята е <b>${esc(S.id)}</b>.</div>`;
-  A.innerHTML=h;A.querySelectorAll('button').forEach((b,i)=>b.onclick=binds[i]);
+  A.innerHTML=h;A.querySelectorAll('button').forEach((b,i)=>b.onclick=binds[i]);syncDice();
   if(!busy)$('#hint').textContent=mine?'':cur?`На ход: ${cur.piece} ${cur.name}`:'';
 }
 function renderLog(){$('#log').innerHTML=S.logs.slice(-40).reverse().map(l=>`<div>${esc(l)}</div>`).join('')}
