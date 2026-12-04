@@ -91,9 +91,9 @@ const CHEST_CARDS = [
 ];
 
 const PIECE_CONFIG = [
-  { piece: "🚗", label: "Кола", color: "#e74c3c" },
-  { piece: "🎩", label: "Цилиндър", color: "#3498db" },
-  { piece: "🐕", label: "Куче", color: "#2ecc71" },
+  { piece: "🥷", label: "Бандита", color: "#e74c3c" },
+  { piece: "🕶️", label: "Мутрата", color: "#3498db" },
+  { piece: "💀", label: "Психото", color: "#2ecc71" },
   { piece: "👑", label: "Корона", color: "#f39c12" }
 ];
 
@@ -234,6 +234,7 @@ function resolveTileLanding(room, player, diceTotal) {
   if (tile.type === "chance" || tile.type === "chest") {
     const deck = tile.type === "chance" ? CHANCE_CARDS : CHEST_CARDS;
     const card = deck[Math.floor(Math.random() * deck.length)];
+    room.lastCard = {seq:room.rollSeq,title:tile.name,text:card.text,amount:card.action==='money'?card.amount:card.passStart?200:null,icon: /куче/i.test(card.text)?'🐕':/курва/i.test(card.text)?'💋':/баба/i.test(card.text)?'👵':/полици|затвора/i.test(card.text)?'🚔':/Rolex/i.test(card.text)?'⌚':/дискотек|парти/i.test(card.text)?'🍾':/такси/i.test(card.text)?'🚕':/адвокат/i.test(card.text)?'⚖️':/яке/i.test(card.text)?'🧥':card.action==='moveTo'?'🏁':card.action==='moveBack'?'🔙':card.amount<0?'💸':'💰'};
     room.logs.push(`🃏 [${tile.name}] ${player.piece} ${player.name}: ${card.text}`);
 
     if (card.action === "money") {
@@ -757,6 +758,7 @@ io.on("connection", (socket) => {
     }
 
     if (room.players.length === 1) {
+      room.winner=room.players[0].name;
       room.logs.push(`🏆 ${room.players[0].piece} ${room.players[0].name} печели играта!`);
       room.turnIndex = 0;
     } else if (room.players.length > 0) {
