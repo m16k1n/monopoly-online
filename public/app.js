@@ -53,17 +53,18 @@ function setDice(vals,animate){
     if(animate)spin+=720;c.style.transition=animate?'':'none';
     c.style.transform=`rotateX(${x+spin}deg) rotateY(${y+spin}deg)`})}
 async function animateRoll(r){
-  busy=true;shown[r.playerId]=r.from;renderTokens();$('#hint').textContent='🎲 Зарът се върти...';setDice(r.dice,true);await sleep(1200);
-  for(const st of r.path||[]){shown[r.playerId]=st.pos;renderBoard();await sleep(st.jump?400:220)}
-  delete shown[r.playerId];busy=false;if(rollQueue.length){animateRoll(rollQueue.shift());}renderAll();
+  busy=true;shown[r.playerId]=r.from;renderTokens();$('#hint').textContent='🎲 Зарът се върти...';sound('dice');setDice(r.dice,true);await sleep(1200);
+  for(const st of r.path||[]){shown[r.playerId]=st.pos;renderBoard();sound('step');await sleep(st.jump?400:220)}
+  delete shown[r.playerId];for(const tr of r.rentTransfers||[]) {transfer(tr);await sleep(850)}busy=false;if(rollQueue.length){animateRoll(rollQueue.shift());}renderAll();
 }
 function showCard(){
-  const c=S.lastCard;if(busy||!c||c.seq!==S.rollSeq||c.seq===cardSeen)return;cardSeen=c.seq;
+  const c=S.lastCard;if(busy||!c||c.seq!==S.rollSeq||c.seq===cardSeen)return;cardSeen=c.seq;sound('card');
   const b=$('#cardbox');b.hidden=false;b.innerHTML=`<b>${esc(c.title)}</b><div>${c.icon||''} ${esc(c.text)}</div>`+(c.amount?`<div class="am">${c.amount>0?'+':''}${c.amount}€</div>`:'');
   clearTimeout(b.h);b.h=setTimeout(()=>b.hidden=true,5500);b.onclick=()=>b.hidden=true;
 }
 socket.on('updateState',s=>{
-  const previous=S;const first=!S;S=s;me=s.players.find(p=>p.id===socket.id);
+  const previous=S;const first=!S;S=s;
+  if(previous){for(const p of s.players){const old=previous.players.find(x=>x.id===p.id);if(old&&shownMoney[p.id]===undefined)shownMoney[p.id]=old.money;}if(s.board.some((t,i)=>t.owner&&t.owner!==previous.board[i]?.owner))sound('buy');}me=s.players.find(p=>p.id===socket.id);
   if(first){buildBoard();lastSeq=s.lastRoll?.seq??0;cardSeen=s.lastCard?.seq??-1;if(s.lastRoll)setDice(s.lastRoll.dice,false)}
   const r=s.lastRoll;
   if(r&&r.seq>lastSeq){rollPending=false;clearTimeout(rollTimer);lastSeq=r.seq;const move={...r,from:r.from??previous?.players.find(p=>p.id===r.playerId)?.pos??s.players.find(p=>p.id===r.playerId)?.pos};if(busy)rollQueue.push(move);else animateRoll(move)}
@@ -76,11 +77,18 @@ function renderPlayers(){
   const cur=S.players[S.turnIndex];
   $('#players').innerHTML=S.players.map(p=>`<div class="pl ${p===cur?'turn':''} ${p.disconnected?'off':''}" style="--c:${p.color}">
     <span class="pc">${p.piece}</span><span class="nm">${esc(p.name)}${p.id===socket.id?' (ти)':''}<small>${S.board.filter(t=>t.owner===p.id).length} имота${p.inJail?' · ⛓️ в затвора':''}${p.disconnected?' · офлайн':''}${p.jailCards?' · 🔓×'+p.jailCards:''}</small></span>
-    <span class="mn" data-id="${p.id}">${shownMoney[p.id]??p.money}€</span></div>`).join('');
+    <span class="mn" style="color:${balanceColor(shownMoney[p.id]??p.money)}" data-id="${p.id}">${shownMoney[p.id]??p.money}€</span></div>`).join('');
   S.players.forEach(p=>tween(p));
 }
-function tween(p){const el=$(`.mn[data-id="${p.id}"]`),from=shownMoney[p.id]??p.money,to=p.money;if(!el||from===to){shownMoney[p.id]=to;return}
-  const t0=performance.now();(function f(t){const k=Math.min(1,(t-t0)/700),v=Math.round(from+(to-from)*k);shownMoney[p.id]=v;el.textContent=v+'€';if(k<1)requestAnimationFrame(f)})(t0)}
+const moneyAnimations=new Map();
+function balanceColor(v){const x=Math.max(0,Math.min(1,v/2000));const k=Math.max(0,1-x*3);return `hsl(${Math.round(120*x)} ${Math.round(72+28*k)}% ${Math.round(29+21*k)}%)`}
+function tween(p){if(busy)return;const from=shownMoney[p.id]??p.money,to=p.money;const old=moneyAnimations.get(p.id);if(old)cancelAnimationFrame(old);moneyAnimations.delete(p.id);if(from===to){shownMoney[p.id]=to;return}const t0=performance.now();function f(t){const k=Math.min(1,(t-t0)/700),v=Math.round(from+(to-from)*k);shownMoney[p.id]=v;const el=[...document.querySelectorAll('.mn')].find(e=>e.dataset.id===p.id);if(el){el.textContent=v+'€';el.style.color=balanceColor(v)}if(k<1)moneyAnimations.set(p.id,requestAnimationFrame(f));else moneyAnimations.delete(p.id)}moneyAnimations.set(p.id,requestAnimationFrame(f))}
+let audio=null, soundOn=localStorage.monopolySound!=='off';
+function unlockAudio(){if(!soundOn)return;try{audio ||= new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume().catch(()=>{})}catch(e){}}
+document.addEventListener('pointerdown',unlockAudio);document.addEventListener('keydown',unlockAudio);
+function sound(kind){if(!soundOn||!audio||audio.state!=='running')return;const notes={dice:[150,220,170,250,180],step:[390],rent:[440,660,880],buy:[523,659,784],card:[330,495]}[kind]||[];notes.forEach((hz,i)=>{const t=audio.currentTime+i*.085,o=audio.createOscillator(),g=audio.createGain();o.type=kind==='dice'?'triangle':'sine';o.frequency.setValueAtTime(hz,t);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(kind==='step'?.035:.065,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.13);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+.14)})}
+function syncSound(){const b=$('#sound');b.textContent=soundOn?'🔊':'🔇';b.setAttribute('aria-pressed',String(soundOn))}syncSound();$('#sound').onclick=()=>{soundOn=!soundOn;localStorage.monopolySound=soundOn?'on':'off';syncSound();if(soundOn){unlockAudio();sound('buy')}};
+function transfer(tr){const find=id=>[...document.querySelectorAll('.mn')].find(e=>e.dataset.id===id);const a=find(tr.from),b=find(tr.to);sound('rent');if(!a||!b)return;const ar=a.getBoundingClientRect(),br=b.getBoundingClientRect();const point=r=>[r.left+r.width/2,r.top+r.height/2];const [x,y]=point(ar),[u,v]=point(br);function effect(text,cls,px,py,dx,dy){const e=document.createElement('div');e.className='rent-fx '+cls;e.textContent=text;e.style.left=px+'px';e.style.top=py+'px';document.body.appendChild(e);const anim=e.animate([{transform:'translate(-50%,-50%)',opacity:1},{transform:`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`,opacity:0}],{duration:800,easing:'ease-out'});anim.onfinish=()=>e.remove();setTimeout(()=>e.remove(),1000)}effect('−'+tr.amount+'€','loss',x,y,0,38);effect('+'+tr.amount+'€','gain',u,v,0,38);effect('💸 '+tr.amount+'€','flight',x,y,u-x,v-y);}
 let rollPending=false, rollTimer;
 function canRoll(){return !!(S&&me&&socket.connected&&!busy&&!rollPending&&!S.auction&&!S.pendingTrade&&S.players[S.turnIndex]?.id===socket.id&&!me.hasRolled&&!me.pendingBuyDecision)}
 function syncDice(){const ok=canRoll();$('#dice').setAttribute('aria-disabled',String(!ok));const b=$('#actions [data-roll]');if(b)b.disabled=!ok;}
