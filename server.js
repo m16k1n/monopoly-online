@@ -361,7 +361,7 @@ io.on("connection", (socket) => {
       resumeToken: cleanToken || crypto.randomBytes(24).toString("hex"),
       disconnected: false,
       name: cleanName,
-      money: 1500,
+      money: 2000,
       pos: 0,
       color: chosenCfg.color,
       piece: chosenCfg.piece,
