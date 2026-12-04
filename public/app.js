@@ -42,9 +42,16 @@ function renderBoard(){
   renderTokens();
 }
 function renderTokens(){
-  document.querySelectorAll('.tokens').forEach(e=>e.innerHTML='');
-  S.players.forEach(p=>{const pos=shown[p.id]??p.pos,k=document.createElement('div');k.className='tok';k.style.setProperty('--c',p.color);k.textContent=p.piece;
-    $('#t'+pos+' .tokens').appendChild(k)});
+  const existing=new Map([...document.querySelectorAll('.tok')].map(k=>[k.dataset.player,k]));
+  S.players.forEach(p=>{const pos=shown[p.id]??p.pos,target=$('#t'+pos+' .tokens');if(!target)return;
+    let k=existing.get(p.id);existing.delete(p.id);
+    if(!k){k=document.createElement('div');k.className='tok';k.dataset.player=p.id;}
+    k.style.setProperty('--c',p.color);k.textContent=p.piece;
+    if(k.parentElement!==target){const old=k.isConnected?k.getBoundingClientRect():null;target.appendChild(k);
+      if(old){const now=k.getBoundingClientRect(),dx=old.left-now.left,dy=old.top-now.top;
+        k.getAnimations().forEach(a=>a.cancel());k.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:`translate(${dx/2}px,${dy/2-18}px) scale(1.2)`,offset:.5},{transform:'translate(0,0)'}],{duration:210,easing:'ease-in-out'});}
+    }
+  });existing.forEach(k=>k.remove());
 }
 
 /* ---------- зарове и ход ---------- */

@@ -113,3 +113,6 @@ body{background:var(--bg)} input,select{background:#fffdf7} .card{box-shadow:0 1
 
 /* V4 feedback */
 .rent-fx{position:fixed;z-index:9999;pointer-events:none;font-size:clamp(16px,2vw,28px);font-weight:800;white-space:nowrap;text-shadow:0 1px 3px #fff,0 0 6px #fff}.rent-fx.loss{color:#b02020}.rent-fx.gain{color:#087536}.rent-fx.flight{background:#fff8df;border:1px solid #b69a50;border-radius:20px;padding:4px 10px;color:#604719;font-size:clamp(12px,1.3vw,20px)}
+
+/* Persistent tokens and visible hop across tile boundaries */
+.tile{overflow:visible}.tok{animation:none;position:relative;z-index:8}.tile:has(.tok){z-index:3}.tokens{z-index:8}
