@@ -60,3 +60,6 @@ h1,.logo{font:64px/1 'Bebas Neue',Impact,sans-serif;letter-spacing:3px;color:var
 #toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#3a1c18;border:1px solid var(--red);padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:.3s;z-index:20}#toast.on{opacity:1}
 .float{position:fixed;font-size:44px;animation:up 1.6s forwards;z-index:15;pointer-events:none}@keyframes up{to{transform:translateY(-120px);opacity:0}}
 @media(max-width:1000px){#game{flex-direction:column;height:auto;align-items:center}#board{--s:calc(100vw - 24px)}#side{width:100%;max-height:none}}
+[hidden] {
+    display: none !important;
+}
