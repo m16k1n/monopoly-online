@@ -9,7 +9,6 @@ const io = new Server(server);
 
 app.use(express.static(path.join(__dirname, 'public')));
 
-// 40 полета по часовниковата стрелка (0 = СТАРТ, 10 = Затвор/Посещение, 20 = Паркинг, 30 = Отиди в затвора)
 const BOARD_TEMPLATE = [
   { id: 0, name: "СТАРТ", type: "start" },
   { id: 1, name: "Люлин", type: "prop", group: "brown", price: 60, buildCost: 50, baseRent: 2, rents: [10, 30, 90, 160, 250], color: "#8B4513" },
@@ -122,7 +121,7 @@ function sendToJail(room, player) {
   player.doublesCount = 0;
   player.hasRolled = true;
   player.pendingBuyDecision = false;
-  room.logs.push(`⛓️ ${player.piece} ${player.name} отиде в затвора!`);
+  room.logs.push(`⛓️ ${player.piece} ${player.name} отиде в затвора (поле 10)!`);
 }
 
 function payMoney(room, fromPlayer, toPlayer, amount, reason) {
@@ -278,6 +277,7 @@ io.on("connection", (socket) => {
         board: initBoard(),
         pendingTrade: null,
         auction: null,
+        rollSeq: 0,
         logs: [`Стая ${cleanRoom} е създадена.`]
       };
     }
@@ -310,7 +310,8 @@ io.on("connection", (socket) => {
       hasRolled: false,
       doublesCount: 0,
       pendingBuyDecision: false,
-      lastDice: [1, 1]
+      lastDice: [1, 1],
+      diceTotal: 2
     };
 
     room.players.push(player);
@@ -330,6 +331,7 @@ io.on("connection", (socket) => {
     player.jailCards -= 1;
     player.inJail = false;
     player.jailTurns = 0;
+    player.pos = 10;
     room.logs.push(`🔓 ${player.piece} ${player.name} използва карта „Изход от затвора“.`);
     io.to(room.id).emit("updateState", room);
   });
@@ -343,6 +345,7 @@ io.on("connection", (socket) => {
     player.money -= 50;
     player.inJail = false;
     player.jailTurns = 0;
+    player.pos = 10;
     room.logs.push(`💶 ${player.piece} ${player.name} плати 50€ глоба и излезе от затвора.`);
     io.to(room.id).emit("updateState", room);
   });
@@ -357,37 +360,32 @@ io.on("connection", (socket) => {
     const d2 = Math.floor(Math.random() * 6) + 1;
     const total = d1 + d2;
     const isDouble = d1 === d2;
+
+    room.rollSeq = (room.rollSeq || 0) + 1;
     player.lastDice = [d1, d2];
+    player.diceTotal = total;
 
     if (player.inJail) {
+      player.pos = 10; // Гарантирано остава на поле 10 докато е в затвора
       if (isDouble) {
         player.inJail = false;
         player.jailTurns = 0;
-        room.logs.push(`🎲 ${player.piece} ${player.name} хвърли чифт (${d1}+${d2}) и излезе от затвора!`);
-        const oldPos = player.pos;
-        player.pos = (player.pos + total) % room.board.length;
-        if (player.pos < oldPos) {
-          player.money += 200;
-          room.logs.push(`✨ ${player.piece} ${player.name} премина през СТАРТ (+200€).`);
-        }
-        room.logs.push(`📍 ${player.piece} ${player.name} стъпи на ${room.board[player.pos].name}.`);
+        player.pos = (10 + total) % room.board.length;
+        room.logs.push(`🎲 ${player.piece} ${player.name} хвърли чифт (${d1} + ${d2} = ${total}), излезе от затвора и отиде на ${room.board[player.pos].name}.`);
         resolveTileLanding(room, player, total);
         player.hasRolled = true;
       } else {
         player.jailTurns += 1;
+        player.hasRolled = true;
         if (player.jailTurns >= 3) {
           player.money -= 50;
           player.inJail = false;
           player.jailTurns = 0;
-          room.logs.push(`⏳ ${player.piece} ${player.name} излежа 3 хода, плати 50€ глоба и се мести с ${total}.`);
-          const oldPos = player.pos;
-          player.pos = (player.pos + total) % room.board.length;
-          if (player.pos < oldPos) player.money += 200;
+          player.pos = (10 + total) % room.board.length;
+          room.logs.push(`⏳ ${player.piece} ${player.name} излежа 3 хода, плати 50€ глоба и се придвижи с ${total} до ${room.board[player.pos].name}.`);
           resolveTileLanding(room, player, total);
-          player.hasRolled = true;
         } else {
-          room.logs.push(`🎲 ${player.piece} ${player.name} хвърли ${d1}+${d2} и остава в затвора (${player.jailTurns}/3).`);
-          player.hasRolled = true;
+          room.logs.push(`⛓️ ${player.piece} ${player.name} хвърли ${d1} + ${d2} = ${total} (не е чифт) и остава в затвора (${player.jailTurns}/3) без местене.`);
         }
       }
       io.to(room.id).emit("updateState", room);
@@ -397,7 +395,7 @@ io.on("connection", (socket) => {
     if (isDouble) {
       player.doublesCount += 1;
       if (player.doublesCount >= 3) {
-        room.logs.push(`🚨 ${player.piece} ${player.name} хвърли 3 поредни чифта!`);
+        room.logs.push(`🚨 ${player.piece} ${player.name} хвърли 3 поредни чифта (${d1} + ${d2} = ${total})!`);
         sendToJail(room, player);
         io.to(room.id).emit("updateState", room);
         return;
@@ -409,7 +407,7 @@ io.on("connection", (socket) => {
     const oldPos = player.pos;
     player.pos = (player.pos + total) % room.board.length;
 
-    let msg = `🎲 ${player.piece} ${player.name} хвърли ${d1}+${d2} (${total})${isDouble ? " [ЧИФТ]" : ""} → ${room.board[player.pos].name}.`;
+    let msg = `🎲 ${player.piece} ${player.name} хвърли ${d1} + ${d2} = ${total}${isDouble ? " [ЧИФТ]" : ""} → ${room.board[player.pos].name}.`;
     if (player.pos < oldPos && room.board[player.pos].type !== "go_to_jail") {
       player.money += 200;
       msg += " (+200€ СТАРТ)";
