@@ -9,6 +9,7 @@ const io = new Server(server);
 
 app.use(express.static(path.join(__dirname, 'public')));
 
+// 40 полета по часовниковата стрелка (0 = СТАРТ, 10 = Затвор/Посещение, 20 = Паркинг, 30 = Отиди в затвора)
 const BOARD_TEMPLATE = [
   { id: 0, name: "СТАРТ", type: "start" },
   { id: 1, name: "Люлин", type: "prop", group: "brown", price: 60, buildCost: 50, baseRent: 2, rents: [10, 30, 90, 160, 250], color: "#8B4513" },
@@ -70,8 +71,13 @@ const CHEST_CARDS = [
   { text: "Получавате карта „Изход от затвора“.", action: "jailCard" }
 ];
 
-const COLORS = ["#e74c3c", "#3498db", "#2ecc71", "#f39c12"];
-const PIECES = ["🚗", "🎩", "🐕", "👑"];
+const PIECE_CONFIG = [
+  { piece: "🚗", label: "Кола", color: "#e74c3c" },
+  { piece: "🎩", label: "Цилиндър", color: "#3498db" },
+  { piece: "🐕", label: "Куче", color: "#2ecc71" },
+  { piece: "👑", label: "Корона", color: "#f39c12" }
+];
+
 const rooms = {};
 
 function initBoard() {
@@ -256,7 +262,7 @@ function advanceTurn(room) {
 }
 
 io.on("connection", (socket) => {
-  socket.on("joinRoom", ({ roomId, playerName }) => {
+  socket.on("joinRoom", ({ roomId, playerName, selectedPiece }) => {
     const cleanRoom = (roomId || "").trim();
     const cleanName = (playerName || "").trim();
     if (!cleanRoom || !cleanName) {
@@ -283,16 +289,21 @@ io.on("connection", (socket) => {
     }
 
     const usedPieces = new Set(room.players.map(p => p.piece));
-    const slotIdx = room.players.length;
-    const assignedPiece = PIECES.find(pc => !usedPieces.has(pc)) || PIECES[slotIdx % PIECES.length];
+    const requestedCfg = PIECE_CONFIG.find(cfg => cfg.piece === selectedPiece && !usedPieces.has(cfg.piece));
+    const fallbackCfg = PIECE_CONFIG.find(cfg => !usedPieces.has(cfg.piece)) || PIECE_CONFIG[room.players.length % PIECE_CONFIG.length];
+    const chosenCfg = requestedCfg || fallbackCfg;
+
+    if (selectedPiece && !requestedCfg) {
+      socket.emit("errorMsg", `Фигурката ${selectedPiece} вече е заета – получи ${chosenCfg.piece} (${chosenCfg.label}).`);
+    }
 
     const player = {
       id: socket.id,
       name: cleanName,
       money: 1500,
       pos: 0,
-      color: COLORS[slotIdx % COLORS.length],
-      piece: assignedPiece,
+      color: chosenCfg.color,
+      piece: chosenCfg.piece,
       inJail: false,
       jailTurns: 0,
       jailCards: 0,
