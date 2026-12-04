@@ -25,7 +25,7 @@ function buildBoard(){
   S.board.forEach(t=>{const [r,c]=xy(t.id),d=document.createElement('div');
     d.className='tile'+(t.id%10==0?' corner':'')+(t.type==='prop'?' prop':'');d.classList.add(r===1?'north':r===11?'south':c===1?'west':'east');d.id='t'+t.id;d.style.gridArea=`${r}/${c}`;
     d.innerHTML=(t.type==='prop'?`<div class="strip" style="background:${t.color}"></div><div class="hs"></div>`:'')+
-      `<div class="ic">${t.icon||ICON[t.type]||''}</div><div class="nm">${esc(t.name)}</div><div class="pr">${t.price?t.price+'€':t.amount?'−'+t.amount+'€':''}</div><div class="tokens"></div>`;
+      `<div class="ic">${t.icon||ICON[t.type]||''}</div><div class="nm">${esc(t.name)}</div><div class="pr">${t.price?t.price+'€':t.amount?'−'+t.amount+'€':''}</div><div class="owner-tag" hidden></div><div class="tokens"></div>`;
     d.onclick=()=>tileInfo(t.id);$('#board').appendChild(d)});
   $('#board').appendChild($('#center'));
   $('#react').innerHTML=['😂','🤡','💸','😎','😭','😡'].map(e=>`<button>${e}</button>`).join('');
@@ -37,6 +37,7 @@ const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 function renderBoard(){
   S.board.forEach(t=>{const d=$('#t'+t.id);
     d.classList.toggle('current',S.players[S.turnIndex]?.pos===t.id);d.classList.toggle('monopoly',!!t.owner&&t.type==='prop'&&S.board.filter(x=>x.type==='prop'&&x.group===t.group).every(x=>x.owner===t.owner));d.classList.toggle('owned',!!t.owner);d.style.setProperty('--oc',t.ownerColor||'');d.classList.toggle('mort',t.mortgaged);
+    const tag=d.querySelector('.owner-tag');tag.hidden=!t.owner;tag.textContent=t.owner?(t.ownerPiece||'')+' '+(t.ownerName||''): '';tag.title=t.ownerName||'';
     const h=d.querySelector('.hs');if(h)h.textContent=t.houses===5?'🏨':'🏠'.repeat(t.houses)});
   renderTokens();
 }
@@ -102,7 +103,7 @@ function renderActions(){
   }else if(mine){
     const t=S.board[me.pos];
     if(me.pendingBuyDecision)h=`<h4>Купи ${esc(t.name)} за ${t.price}€?</h4><div class="row">${btn('Купи','buyProperty',[],'gold',me.money<t.price)}${btn('Търг','declineProperty')}</div>`;
-    else if(!me.hasRolled)h=`<h4>Твой ред, босе!</h4>${btn('🎲 Хвърли заровете','rollDice',[],'gold')}`+(me.inJail?`<div class="row">${btn('Плати 50€','payJailFine',[],'',me.money<50)}${me.jailCards?btn('🔓 Карта','useJailCard'):''}</div>`:'');
+    else if(!me.hasRolled)h=`<h4>Ти си на ход!</h4>${btn('🎲 Хвърли заровете','rollDice',[],'gold')}`+(me.inJail?`<div class="row">${btn('Плати 50€','payJailFine',[],'',me.money<50)}${me.jailCards?btn('🔓 Карта','useJailCard'):''}</div>`:'');
     else h=`<h4>${me.money<0?'⚠️ Балансът е отрицателен — продай или ипотекирай':'Готов ли си?'}</h4>${btn('Край на хода','endTurn',[],'gold')}`;
   }else h=`<div class="muted">Ход на ${cur?esc(cur.piece+' '+cur.name):'...'}. Изчакай реда си.</div>`;
   if(S.players.length<2)h+=`<div class="muted">Чакаш други играчи — кодът на стаята е <b>${esc(S.id)}</b>.</div>`;
