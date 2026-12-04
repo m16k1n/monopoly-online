@@ -23,6 +23,7 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clea
 /* ---------- дъска ---------- */
 function xy(i){return i<=10?[11,11-i]:i<=20?[11-(i-10),1]:i<=30?[1,1+(i-20)]:[1+(i-30),11]}
 function buildBoard(){
+  document.querySelectorAll('#board > .tile').forEach(e=>e.remove());
   S.board.forEach(t=>{const [r,c]=xy(t.id),d=document.createElement('div');
     d.className='tile'+(t.id%10==0?' corner':'')+(t.type==='prop'?' prop':'');d.classList.add(r===1?'north':r===11?'south':c===1?'west':'east');d.id='t'+t.id;d.style.gridArea=`${r}/${c}`;
     d.innerHTML=(t.type==='prop'?`<div class="strip" style="background:${t.color}"></div><div class="hs"></div>`:'')+
@@ -39,7 +40,7 @@ function renderBoard(){
   S.board.forEach(t=>{const d=$('#t'+t.id);
     d.classList.toggle('current',(shown[S.players[S.turnIndex]?.id]??S.players[S.turnIndex]?.pos)===t.id);d.classList.toggle('monopoly',!!t.owner&&t.type==='prop'&&S.board.filter(x=>x.type==='prop'&&x.group===t.group).every(x=>x.owner===t.owner));d.classList.toggle('owned',!!t.owner);d.style.setProperty('--oc',t.ownerColor||'');d.classList.toggle('mort',t.mortgaged);
     const tag=d.querySelector('.owner-tag');tag.hidden=!t.owner;tag.textContent=t.owner?(t.ownerPiece||'')+' '+(t.ownerName||''): '';tag.title=t.ownerName||'';
-    const h=d.querySelector('.hs');if(h)h.textContent=t.houses===5?'🏨':'🏠'.repeat(t.houses)});
+    const h=d.querySelector('.hs');if(h){h.hidden=!t.houses;h.innerHTML=t.houses===5?'<span class="hotel-model" title="Хотел">▦</span>':Array.from({length:t.houses},()=>'<span class="house-model" title="Къща"></span>').join('');h.setAttribute('aria-label',t.houses===5?'Хотел':t.houses+' къщи')}});
   renderTokens();
 }
 function renderTokens(){
@@ -47,10 +48,10 @@ function renderTokens(){
   S.players.forEach(p=>{const pos=shown[p.id]??p.pos,target=$('#t'+pos+' .tokens');if(!target)return;
     let k=existing.get(p.id);existing.delete(p.id);
     if(!k){k=document.createElement('div');k.className='tok';k.dataset.player=p.id;}
-    k.style.setProperty('--c',p.color);k.textContent=p.piece;
+    k.style.setProperty('--c',p.color);const art=PIECES.indexOf(p.piece);if(k.dataset.piece!==p.piece){k.dataset.piece=p.piece;k.replaceChildren();if(art>=0){const img=document.createElement('img');img.src=`art/player-${art}.svg`;img.alt=p.piece;k.appendChild(img)}else k.textContent=p.piece;}
     if(k.parentElement!==target){const old=k.isConnected?k.getBoundingClientRect():null;target.appendChild(k);
       if(old){const now=k.getBoundingClientRect(),dx=old.left-now.left,dy=old.top-now.top;
-        k.getAnimations().forEach(a=>a.cancel());k.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:`translate(${dx/2}px,${dy/2-18}px) scale(1.2)`,offset:.5},{transform:'translate(0,0)'}],{duration:210,easing:'ease-in-out'});}
+        k.getAnimations().forEach(a=>a.cancel());k.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:`translate(${dx/2}px,${dy/2-18}px) scale(1.2)`,offset:.5},{transform:'translate(0,0)'}],{duration:300,easing:'ease-in-out'});}
     }
   });existing.forEach(k=>k.remove());
 }
@@ -62,8 +63,8 @@ function setDice(vals,animate){
     c.style.transform=`rotateX(${x+spin}deg) rotateY(${y+spin}deg)`})}
 async function animateRoll(r){
   const epoch=animationEpoch;busy=true;shown[r.playerId]=r.from;renderTokens();$('#hint').textContent='🎲 Зарът се върти...';sound('dice');setDice(r.dice,true);await sleep(1200);if(epoch!==animationEpoch)return;
-  for(const st of r.path||[]){shown[r.playerId]=st.pos;renderBoard();sound('step');await sleep(st.jump?400:220);if(epoch!==animationEpoch)return;}
-  delete shown[r.playerId];for(const tr of r.rentTransfers||[]) {transfer(tr);await sleep(850);if(epoch!==animationEpoch)return;}busy=false;if(rollQueue.length){animateRoll(rollQueue.shift());}renderAll();
+  for(const st of r.path||[]){shown[r.playerId]=st.pos;renderBoard();sound('step');await sleep(st.jump?450:330);if(epoch!==animationEpoch)return;}
+  delete shown[r.playerId];for(const tr of r.rentTransfers||[]) {transfer(tr);await sleep(2200);if(epoch!==animationEpoch)return;}busy=false;if(rollQueue.length){animateRoll(rollQueue.shift());}renderAll();
 }
 function showCard(){
   const c=S.lastCard;if(busy||!c||c.seq!==S.rollSeq||c.seq===cardSeen)return;cardSeen=c.seq;sound('card');
@@ -81,6 +82,7 @@ socket.on('updateState',s=>{
   const r=s.lastRoll;
   if(r&&r.seq>lastSeq){rollPending=false;clearTimeout(rollTimer);lastSeq=r.seq;const move={...r,from:r.from??previous?.players.find(p=>p.id===r.playerId)?.pos??s.players.find(p=>p.id===r.playerId)?.pos};if(busy)rollQueue.push(move);else animateRoll(move)}
   renderAll();
+  if(previous&&!busy){const bought=s.board.find((t,i)=>t.owner===socket.id&&!previous.board[i]?.owner&&previous.players.find(p=>p.id===socket.id)?.pendingBuyDecision);if(bought)tileInfo(bought.id,true);}
 });
 function renderAll(){renderBoard();renderPlayers();renderActions();renderLog();showCard();if(modalFn&&!$('#modal').hidden)modalFn()}
 
@@ -100,11 +102,20 @@ function unlockAudio(){if(!soundOn)return;try{audio ||= new (window.AudioContext
 document.addEventListener('pointerdown',unlockAudio);document.addEventListener('keydown',unlockAudio);
 function sound(kind){if(!soundOn||!audio||audio.state!=='running')return;const notes={dice:[150,220,170,250,180],step:[390],rent:[440,660,880],buy:[523,659,784],card:[330,495]}[kind]||[];notes.forEach((hz,i)=>{const t=audio.currentTime+i*.085,o=audio.createOscillator(),g=audio.createGain();o.type=kind==='dice'?'triangle':'sine';o.frequency.setValueAtTime(hz,t);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(kind==='step'?.035:.065,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.13);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+.14)})}
 function syncSound(){const b=$('#sound');b.textContent=soundOn?'🔊':'🔇';b.setAttribute('aria-pressed',String(soundOn))}syncSound();$('#sound').onclick=()=>{soundOn=!soundOn;localStorage.monopolySound=soundOn?'on':'off';syncSound();if(soundOn){unlockAudio();sound('buy')}};
-function transfer(tr){const find=id=>[...document.querySelectorAll('.mn')].find(e=>e.dataset.id===id);const a=find(tr.from),b=find(tr.to);sound('rent');if(!a||!b)return;const ar=a.getBoundingClientRect(),br=b.getBoundingClientRect();const point=r=>[r.left+r.width/2,r.top+r.height/2];const [x,y]=point(ar),[u,v]=point(br);function effect(text,cls,px,py,dx,dy){const e=document.createElement('div');e.className='rent-fx '+cls;e.textContent=text;e.style.left=px+'px';e.style.top=py+'px';document.body.appendChild(e);const anim=e.animate([{transform:'translate(-50%,-50%)',opacity:1},{transform:`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`,opacity:0}],{duration:800,easing:'ease-out'});anim.onfinish=()=>e.remove();setTimeout(()=>e.remove(),1000)}effect('−'+tr.amount+'€','loss',x,y,0,38);effect('+'+tr.amount+'€','gain',u,v,0,38);effect('💸 '+tr.amount+'€','flight',x,y,u-x,v-y);}
+function transfer(tr){
+  sound('rent');const find=id=>[...document.querySelectorAll('.mn')].find(e=>e.dataset.id===id);const a=find(tr.from),b=find(tr.to);if(!a||!b)return;
+  const from=S.players.find(p=>p.id===tr.from),to=S.players.find(p=>p.id===tr.to);
+  const panel=document.createElement('div');panel.className='rent-fx rent-banner';panel.innerHTML=`<strong>💸 ПЛАЩАНЕ НА НАЕМ</strong><div class="rent-pair"><span class="loss">${esc(from?.name)}<b>−${tr.amount}€</b></span><span class="rent-arrow">➜</span><span class="gain">${esc(to?.name)}<b>+${tr.amount}€</b></span></div>`;$('#center').appendChild(panel);
+  for(const [el,cls,sign] of [[a,'loss','−'],[b,'gain','+']]){const r=el.closest('.pl').getBoundingClientRect();const e=document.createElement('div');e.className='rent-fx rent-amount '+cls;e.textContent=sign+tr.amount+'€';e.style.left=(r.left+r.width/2)+'px';e.style.top=(r.bottom+5)+'px';document.body.appendChild(e);el.closest('.pl').animate([{boxShadow:'0 0 0 4px '+(cls==='loss'?'#ff0000':'#008b35')},{boxShadow:'0 0 20px 8px '+(cls==='loss'?'#ff0000':'#008b35')},{boxShadow:'none'}],{duration:2100});setTimeout(()=>e.remove(),2150)}
+  const x=a.getBoundingClientRect(),y=b.getBoundingClientRect(),fx=document.createElement('div');fx.className='rent-fx flight';fx.textContent='💸 '+tr.amount+'€';fx.style.left=(x.left+x.width/2)+'px';fx.style.top=(x.top+x.height/2)+'px';document.body.appendChild(fx);fx.animate([{transform:'translate(-50%,-50%)'},{transform:`translate(calc(-50% + ${ (y.left+y.width/2-x.left-x.width/2)/2}px), -65px)`},{transform:`translate(calc(-50% + ${y.left+y.width/2-x.left-x.width/2}px),calc(-50% + ${y.top+y.height/2-x.top-x.height/2}px))`}],{duration:1050,easing:'ease-in-out',fill:'forwards'});setTimeout(()=>fx.remove(),1100);setTimeout(()=>panel.remove(),2150);
+  for(const [id,delta] of [[tr.from,-tr.amount],[tr.to,tr.amount]]){const p=S.players.find(p=>p.id===id);if(!p)continue;const start=shownMoney[id]??(p.money-delta),end=start+delta,t0=performance.now(),epoch=animationEpoch;function tick(t){if(epoch!==animationEpoch)return;const k=Math.min(1,(t-t0)/1300),v=Math.round(start+(end-start)*k);shownMoney[id]=v;const e=find(id);if(e){e.textContent=v+'€';e.style.color=balanceColor(v)}if(k<1)requestAnimationFrame(tick)}requestAnimationFrame(tick)}
+}
 let rollPending=false, rollTimer;
 function canRoll(){return !!(S&&!S.winner&&me&&socket.connected&&!busy&&!rollPending&&!S.auction&&!S.pendingTrade&&S.players[S.turnIndex]?.id===socket.id&&!me.hasRolled&&!me.pendingBuyDecision)}
-function syncDice(){const ok=canRoll();$('#dice').setAttribute('aria-disabled',String(!ok));const b=$('#actions [data-roll]');if(b)b.disabled=!ok;}
+function syncDice(){const ok=canRoll();$('#dice').setAttribute('aria-disabled',String(!ok));$('#roll-button').disabled=!ok;$('#end-button').disabled=!(S&&!S.winner&&me&&socket.connected&&!busy&&!rollPending&&!S.auction&&!S.pendingTrade&&S.players[S.turnIndex]?.id===socket.id&&me.hasRolled&&!me.pendingBuyDecision);}
 function requestRoll(){if(!canRoll())return;rollPending=true;syncDice();socket.emit('rollDice');clearTimeout(rollTimer);rollTimer=setTimeout(()=>{rollPending=false;syncDice()},2500)}
+$('#roll-button').onclick=requestRoll;
+$('#end-button').onclick=()=>{if(!$('#end-button').disabled){$('#end-button').disabled=true;socket.emit('endTurn')}};
 $('#dice').onclick=requestRoll;
 $('#dice').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();requestRoll()}};
 socket.on('disconnect',syncDice);
@@ -124,8 +135,8 @@ function renderActions(){
   }else if(mine){
     const t=S.board[me.pos];
     if(me.pendingBuyDecision)h=`<h4>Купи ${esc(t.name)} за ${t.price}€?</h4><div class="row">${btn('Купи','buyProperty',[],'gold',me.money<t.price)}${btn('Търг','declineProperty')}</div>`;
-    else if(!me.hasRolled)h=`<h4>Ти си на ход!</h4>${btn('🎲 Хвърли заровете','rollDice',[],'gold')}`+(me.inJail?`<div class="row">${btn('Плати 50€','payJailFine',[],'',me.money<50)}${me.jailCards?btn('🔓 Карта','useJailCard'):''}</div>`:'');
-    else h=`<h4>${me.money<0?'⚠️ Балансът е отрицателен — продай или ипотекирай':'Готов ли си?'}</h4>${btn('Край на хода','endTurn',[],'gold')}`;
+    else if(!me.hasRolled)h=`<h4>Ти си на ход!</h4>`+(me.inJail?`<div class="row">${btn('Плати 50€','payJailFine',[],'',me.money<50)}${me.jailCards?btn('🔓 Карта','useJailCard'):''}</div>`:'');
+    else h=`<h4>${me.money<0?'⚠️ Балансът е отрицателен — продай или ипотекирай':'Готов ли си?'}</h4>`;
   }else h=`<div class="muted">Ход на ${cur?esc(cur.piece+' '+cur.name):'...'}. Изчакай реда си.</div>`;
   if(S.players.length<2)h+=`<div class="muted">Чакаш други играчи — кодът на стаята е <b>${esc(S.id)}</b>.</div>`;
   A.innerHTML=h;A.querySelectorAll('button').forEach((b,i)=>b.onclick=binds[i]);syncDice();
@@ -139,13 +150,13 @@ socket.on('hoodReaction',({playerId,emoji})=>{const el=$(`.mn[data-id="${playerI
 function openModal(html,fn){modalFn=fn||null;const m=$('#modal');m.hidden=false;m.innerHTML=`<div class="sheet">${html}<button id="x">Затвори</button></div>`;
   $('#x').onclick=closeModal;m.onclick=e=>{if(e.target===m)closeModal()}}
 function closeModal(){$('#modal').hidden=true;modalFn=null}
-function tileInfo(id){const t=S.board[id];let h=`<h3>${t.icon||ICON[t.type]||''} ${esc(t.name)}</h3>`;
-  if(t.price)h+=`<div>Цена: <b>${t.price}€</b> · Ипотека: ${t.price/2}€</div>`;
-  if(t.type==='prop')h+=`<div>Наем: ${t.baseRent}€ (двоен при пълен цвят)</div><div class="muted">С 1/2/3/4 къщи: ${t.rents.slice(0,4).join(' / ')}€ · Хотел: ${t.rents[4]}€</div><div class="muted">Къща: ${t.buildCost}€</div>`;
-  if(t.type==='railroad')h+=`<div class="muted">Наем 25/50/100/200€ според броя дилъри.</div>`;
-  if(t.type==='utility')h+=`<div class="muted">Наем 4× или 10× зара (с двата).</div>`;
-  if(t.owner)h+=`<div>Собственик: <b>${esc(t.ownerPiece)} ${esc(t.ownerName)}</b>${t.mortgaged?' (ипотекиран)':''}</div>`;
-  openModal(h)}
+function tileInfo(id,purchased=false){const t=S.board[id];let h=`<div class="deed" style="--deed:${t.color||'#a5b09f'}"><header>${purchased?'✓ ЗАКУПЕН РАЙОН':'КАРТА НА ИМОТА'}<h3>${t.icon||ICON[t.type]||''} ${esc(t.name)}</h3></header>`;
+  const line=(label,value)=>`<div class="deed-line"><span>${label}</span><b>${value}</b></div>`;
+  if(t.price)h+=line('Цена',t.price+'€')+line('Ипотека',Math.floor(t.price/2)+'€')+line('Откупуване',Math.ceil(Math.floor(t.price/2)*1.1)+'€');
+  if(t.type==='prop'){h+=line('Основен наем',t.baseRent+'€')+line('Пълен цветови комплект',t.baseRent*2+'€');t.rents.forEach((v,i)=>h+=line(i===4?'🏨 Хотел':'🏠 '+(i+1)+' къщи',v+'€'));h+=line('Цена на строеж',t.buildCost+'€')}
+  if(t.type==='railroad')h+=line('Наем за 1–4 дилъри','25 / 50 / 100 / 200€');
+  if(t.type==='utility')h+=line('Наем','4× / 10× зара');
+  if(t.owner)h+=line('Собственик',esc(t.ownerPiece)+' '+esc(t.ownerName))+(t.mortgaged?'<strong>ИПОТЕКИРАН</strong>':'');openModal(h+'</div>')}
 function propsModal(){
   const mk=()=>{const mine=S.board.filter(t=>t.owner===socket.id);
     return `<h3>Моите имоти</h3>`+(mine.map(t=>`<div class="prow"><span class="dot" style="background:${t.color}"></span><span class="nm">${esc(t.name)} ${t.houses?(t.houses===5?'🏨':'🏠'.repeat(t.houses)):''}${t.mortgaged?' 🔒':''}</span>

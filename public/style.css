@@ -116,3 +116,30 @@ body{background:var(--bg)} input,select{background:#fffdf7} .card{box-shadow:0 1
 
 /* Persistent tokens and visible hop across tile boundaries */
 .tile{overflow:visible}.tok{animation:none;position:relative;z-index:8}.tile:has(.tok){z-index:3}.tokens{z-index:8}
+/* V4.6: high visibility feedback */
+.tile.owned.mort,.tile.owned.mort:hover,.tile.current.owned.mort{background:repeating-linear-gradient(135deg,#c1c5c3 0 7px,#e0e2df 7px 14px);box-shadow:inset 0 0 0 4px var(--oc);color:#242b28}.tile.mort .owner-tag{background:var(--oc);color:#fff;text-shadow:0 1px 3px #000}.tile.mort .owner-tag::after{content:''}.tile.mort::after{content:'ИПОТЕКА';position:absolute;top:1px;left:2px;right:2px;background:#822a2a;color:white;font-size:clamp(7px,.65vw,11px);font-weight:900;z-index:4;border-radius:3px;letter-spacing:.3px}.tile.mort .strip{opacity:.5}
+.tile .hs{position:relative;inset:auto!important;display:flex;align-items:center;justify-content:center;gap:3px;order:-1;min-height:13px;margin:2px 0;z-index:3;flex-shrink:0}.house-model{display:block;width:clamp(9px,1.05vw,19px);height:clamp(12px,1.35vw,23px);background:linear-gradient(90deg,#176a36 65%,#0a4824 65%);clip-path:polygon(0 40%,50% 0,100% 40%,100% 100%,0 100%);filter:drop-shadow(0 1px 1px #000);position:relative}.house-model::after{content:'';position:absolute;left:38%;bottom:0;width:28%;height:35%;background:#e5e0bb}.hotel-model{display:grid;place-items:center;width:clamp(24px,2.5vw,46px);height:clamp(16px,1.7vw,30px);background:linear-gradient(110deg,#f14338,#9e1818);border:2px solid #6f1818;border-top:5px solid #742020;border-radius:3px;color:#fff4c2;font-size:clamp(12px,1.5vw,25px);line-height:1;box-shadow:2px 2px 0 #572222}
+.tok{width:clamp(20px,2.4vw,43px);height:clamp(27px,3vw,53px);background:none;border:0;border-radius:0;box-shadow:none;isolation:isolate}.tok::before{content:'';position:absolute;bottom:0;left:5%;right:5%;height:22%;background:var(--c);border:1px solid #253229;border-radius:50%;box-shadow:0 3px 4px #0007;z-index:-1}.tok img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(2px 2px 1px #0008)}.tokens{flex-wrap:nowrap;gap:0}.tile:has(.tok){z-index:6}
+.rent-banner{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);width:min(90%,560px);background:#26332b;color:#fff;border:3px solid #e8c66f;border-radius:14px;padding:14px;text-align:center;box-shadow:0 12px 40px #0008;text-shadow:none;white-space:normal;animation:rent-in .22s ease-out}.rent-banner strong{font-size:clamp(12px,1.5vw,22px);color:#ffe5a0}.rent-pair{display:flex;align-items:center;justify-content:space-around;gap:8px;margin-top:8px}.rent-pair span{min-width:0;overflow-wrap:anywhere;font-size:clamp(12px,1.5vw,22px)}.rent-pair b{display:block;font-size:clamp(24px,3.2vw,52px)}.rent-banner .loss{color:#ff6969}.rent-banner .gain{color:#72ff9b}.rent-amount{transform:translateX(-50%);padding:4px 12px;border-radius:8px;background:#fff;font-size:clamp(20px,2.7vw,42px);border:2px solid currentColor;box-shadow:0 4px 12px #0004;text-shadow:none}.rent-amount.loss{color:#f00000}.rent-amount.gain{color:#00852c}@keyframes rent-in{from{opacity:0;transform:translate(-50%,-50%) scale(.8)}}
+.deed{border:2px solid #526354;border-radius:8px;overflow:hidden;background:#f4f6ef}.deed header{background:var(--deed);padding:12px;text-align:center;color:#18221b;font-weight:900;border-bottom:2px solid #526354}.deed header h3{color:inherit}.deed-line{display:flex;justify-content:space-between;gap:12px;padding:7px 12px;border-bottom:1px solid #cbd5c5}.deed-line b{text-align:right}
+
+/* V4.7: complete colour group — persistent gold ownership distinction. */
+.tile.owned.monopoly,.tile.owned.monopoly:hover,.tile.current.owned.monopoly{
+  box-shadow:inset 0 0 0 3px #69440c,inset 0 0 0 7px #ffd45b,0 0 0 1px #69440c;
+}
+.tile.monopoly .owner-tag{background:#ffda69;color:#352408;border:1px solid #79500f;text-shadow:none;font-weight:900;max-width:90%}
+.tile.monopoly .owner-tag::before{content:'♛ ';font-size:1.15em}
+.tile.monopoly .strip{border:2px solid #ffda69}
+.tile.monopoly .strip::after{content:'МОНОПОЛ';position:absolute;inset:0;display:grid;place-items:center;color:#fff4c4;text-shadow:0 1px 2px #000,0 0 3px #000;font-size:clamp(7px,.65vw,11px);font-weight:900;line-height:1;letter-spacing:.15px;pointer-events:none}
+.tile.monopoly.west .strip::after,.tile.monopoly.east .strip::after{writing-mode:vertical-rl}
+.tile.owned.monopoly.mort,.tile.owned.monopoly.mort:hover,.tile.current.owned.monopoly.mort{box-shadow:inset 0 0 0 3px var(--oc),inset 0 0 0 6px #ffd45b}
+.tile.monopoly.mort .owner-tag{background:#ffda69;color:#352408;text-shadow:none}
+
+/* V4.8: permanent turn controls immediately below dice */
+#turn-controls{display:flex;flex-direction:column;gap:clamp(3px,.65vh,8px);width:min(100%,290px);flex-shrink:0}
+#turn-controls button{width:100%;font-weight:800;font-size:clamp(9px,1.05vw,16px);padding:clamp(3px,.8vh,10px) 6px;line-height:1.2}
+#end-button{background:#386b47;color:#fff;border:1px solid #285136}
+#turn-controls button:disabled{opacity:.42;transform:none}
+.brandzone #dice{margin:clamp(5px,1.5vh,16px) 0}
+.brandzone #hint{font-size:clamp(8px,.85vw,13px);min-height:1em;margin-top:3px}
+@media(max-aspect-ratio:1/1){#turn-controls{gap:2px}#turn-controls button{font-size:8px;padding:2px} .brandzone #dice{margin:4px 0}}
