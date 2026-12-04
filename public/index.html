@@ -62,11 +62,12 @@
       box-shadow: 0 8px 18px rgba(0,0,0,0.45), inset 0 -3px 0 #cbd5e1;
       border: 2px solid #e2e8f0;
     }
-    .die.rolling { animation: diceRoll 0.4s ease-in-out 1; }
+    .die.rolling { animation: diceRoll 0.45s ease-in-out infinite; }
     @keyframes diceRoll {
       0% { transform: rotate(0deg) scale(1); }
-      30% { transform: rotate(-16deg) scale(1.1) translateY(-6px); }
-      70% { transform: rotate(12deg) scale(1.06) translateY(-3px); }
+      25% { transform: rotate(-16deg) scale(1.1) translateY(-6px); }
+      50% { transform: rotate(14deg) scale(1.06) translateY(-2px); }
+      75% { transform: rotate(-10deg) scale(1.1) translateY(-6px); }
       100% { transform: rotate(0deg) scale(1); }
     }
     .pip { width: 10px; height: 10px; border-radius: 50%; background: #0f172a; margin: auto; }
@@ -126,7 +127,7 @@
         <h4>Стая: <span id="roomLabel"></span> | Ход: <span id="turnLabel">-</span></h4>
         <div id="playersList"></div>
         <div class="actions-row">
-          <button id="btnRoll" onclick="socket.emit('rollDice')">🎲 Хвърли зарове</button>
+          <button id="btnRoll" onclick="triggerRoll()">🎲 Хвърли зарове</button>
           <button id="btnBuy" class="success" onclick="socket.emit('buyProperty')">🏠 Купи</button>
           <button id="btnDecline" class="warn" onclick="socket.emit('declineProperty')">🔨 Откажи (Търг)</button>
         </div>
@@ -171,8 +172,9 @@
     const socket = io();
     let myId = "";
     let selectedPiece = "🚗";
-    let lastSeenRollSeq = 0;
-    let shouldAnimateRoll = false;
+    let isRollingAnim = false;
+    let rollAnimTimer = null;
+    let animFace = [1, 1];
 
     function pickPiece(piece) {
       selectedPiece = piece;
@@ -191,13 +193,34 @@
     };
 
     function renderDieHtml(value, rolling) {
-      const safeVal = Number(value) >= 1 && Number(value) <= 6 ? Number(value) : 1;
-      const active = PIP_PATTERNS[safeVal];
+      const active = PIP_PATTERNS[value] || PIP_PATTERNS[1];
       let pips = "";
       for (let i = 0; i < 9; i++) {
         pips += `<div class="pip ${active.includes(i) ? "" : "hidden"}"></div>`;
       }
       return `<div class="die ${rolling ? "rolling" : ""}">${pips}</div>`;
+    }
+
+    function triggerRoll() {
+      isRollingAnim = true;
+      clearInterval(rollAnimTimer);
+      rollAnimTimer = setInterval(() => {
+        animFace = [
+          Math.floor(Math.random() * 6) + 1,
+          Math.floor(Math.random() * 6) + 1
+        ];
+        const stage = document.getElementById("diceFacesMount");
+        if (stage) {
+          stage.innerHTML = renderDieHtml(animFace[0], true) + renderDieHtml(animFace[1], true);
+        }
+      }, 75);
+
+      setTimeout(() => {
+        isRollingAnim = false;
+        clearInterval(rollAnimTimer);
+      }, 550);
+
+      socket.emit("rollDice");
     }
 
     socket.on("connect", () => { myId = socket.id; });
@@ -233,10 +256,6 @@
       document.getElementById("game").style.display = "flex";
       document.getElementById("roomLabel").innerText = room.id;
 
-      const seq = Number(room.rollSeq || 0);
-      shouldAnimateRoll = seq > 0 && seq !== lastSeenRollSeq;
-      lastSeenRollSeq = seq;
-
       const currentPlayer = room.players[room.turnIndex];
       const me = room.players.find(p => p.id === myId);
       document.getElementById("turnLabel").innerText = currentPlayer ? `${currentPlayer.piece} ${currentPlayer.name}` : "-";
@@ -246,11 +265,7 @@
 
       const center = document.createElement("div");
       center.className = "center-panel";
-
-      const rawDice = currentPlayer && Array.isArray(currentPlayer.lastDice) ? currentPlayer.lastDice : [1, 1];
-      const d1 = Number(rawDice[0]) || 1;
-      const d2 = Number(rawDice[1]) || 1;
-      const exactSum = d1 + d2;
+      const d = isRollingAnim ? animFace : (currentPlayer ? currentPlayer.lastDice : [1, 1]);
 
       let auctionHtml = "";
       if (room.auction && me) {
@@ -296,15 +311,15 @@
           <span>На ход: <strong style="color:#fbc531;">${currentPlayer ? currentPlayer.piece + " " + currentPlayer.name : "-"}</strong></span>
         </div>
         <div class="dice-stage">
-          <div class="dice-row">
-            ${renderDieHtml(d1, shouldAnimateRoll)}
-            ${renderDieHtml(d2, shouldAnimateRoll)}
+          <div class="dice-row" id="diceFacesMount">
+            ${renderDieHtml(d[0], isRollingAnim)}
+            ${renderDieHtml(d[1], isRollingAnim)}
           </div>
-          <div class="dice-summary">Зарове: ${d1} + ${d2} | Сбор: ${exactSum}</div>
+          <div class="dice-summary">Сбор: ${d[0] + d[1]}</div>
         </div>
         ${auctionHtml}
         <div style="font-size:11px; color:#94a3b8; text-align:center;">
-          В затвора оставаш на място без местене до хвърляне на чифт, глоба 50€ или карта
+          Пълна цветова група отваря строеж на къщи и хотели • Отказ от покупка стартира търг
         </div>
       `;
       grid.appendChild(center);
