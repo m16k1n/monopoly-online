@@ -5,6 +5,8 @@
   <title>MONOPOLY — THUG EDITION</title>
   <style>
 *{box-sizing:border-box} :root{font-family:system-ui,sans-serif;color:#f5f1e7;background:#202523;color-scheme:light} body{margin:0;padding:8px} button,input,select{font:inherit;border-radius:7px;padding:8px;border:1px solid #c9c6ba} button{cursor:pointer;background:#293f35;color:white;font-weight:700} button:disabled{opacity:.42;cursor:not-allowed} button.warn{background:#a87937} button.danger{background:#963e46} button.success{background:#35634c} input,select{width:100%;background:#fff;color:#252923;margin:4px 0} #login{max-width:440px;margin:8vh auto;background:#f5f1e7;color:#26382e;padding:30px;border-radius:18px} #login h2{font-size:30px;letter-spacing:-1px} .piece-picker{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0} .piece-option{color:#222;display:flex;align-items:center;gap:8px;border:2px solid;min-height:54px} .piece-option .icon{font-size:28px} .piece-option.selected{font-weight:900} #game{display:none;gap:12px;align-items:flex-start;justify-content:center;max-width:1600px;margin:auto} .board-grid{display:grid;flex:none;width:min(calc(100dvh - 16px),calc(100vw - 348px));height:auto;aspect-ratio:1;grid-template-columns:repeat(11,minmax(0,1fr));grid-template-rows:repeat(11,minmax(0,1fr));gap:2px;padding:5px;background:#a6afa1;border-radius:10px;container-type:inline-size;box-shadow:0 6px 24px #0005} .tile{position:relative;min-width:0;min-height:0;background:#fffdf6;color:#242b25;border:1px solid #c6cbbd;display:flex;flex-direction:column;justify-content:space-between;padding:2px;text-align:center;cursor:help;overflow:visible} .tile:hover{outline:2px solid #374f40;z-index:5} .bar{height:clamp(4px,.9cqw,9px);margin:-2px -2px 2px} .tile-name{font-size:clamp(7px,1.42cqw,13px);font-weight:750;line-height:1.04;overflow-wrap:anywhere} .tile-icon{display:block;font-size:clamp(13px,3cqw,29px);line-height:1.05;margin:1px auto} .tile-meta{font-size:clamp(7px,1.3cqw,12px);font-weight:700;color:#536354} .tile-special{background:#e8eddf} .tile-corner{background:#dce5d5} .owner-badge{font-size:8px;max-width:100%;overflow:hidden;white-space:nowrap;color:#111;border-radius:2px} .buildings{font-size:clamp(7px,1.2cqw,11px);line-height:1} .mortgaged{opacity:.65} .tokens{position:absolute;bottom:1px;right:1px;display:grid;grid-template-columns:repeat(2,auto);gap:2px;z-index:6} .piece-token{width:clamp(20px,4.6cqw,42px);height:clamp(20px,4.6cqw,42px);display:grid;place-items:center;font-size:clamp(15px,3.3cqw,30px);border:2px solid white;border-radius:9px;box-shadow:0 2px 5px #0009;outline:1px solid #202523} .active-piece{outline:3px solid #202523} .tile:has(.piece-token){outline:2px solid #536e55;z-index:3} .center-panel{grid-area:2/2/11/11;background:#e5ebdf;color:#25382d;min-height:0;min-width:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:clamp(8px,2cqw,22px);gap:8px;border:1px solid #b8c5b3} .center-brand{text-align:center;font-size:clamp(18px,5cqw,48px);font-weight:950;letter-spacing:-.06em;line-height:.95} .center-brand small{display:block;font-size:.4em;letter-spacing:.22em;margin-top:8px;color:#8b4b3b} .turn-chip{font-size:clamp(10px,1.8cqw,16px);font-weight:750;background:#fffdf6;padding:6px 14px;border-radius:30px} .dice-stage{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%} .center-action-message{background:#fffdf6;border-left:4px solid #a87937;border-radius:6px;padding:10px;width:100%;max-width:480px;text-align:center;font-size:clamp(11px,1.8cqw,16px);overflow-wrap:anywhere} .dice-row{display:flex;gap:14px;padding:5px} .dice-clickable{cursor:pointer} .die{width:clamp(34px,9cqw,78px);aspect-ratio:1;background:#fff;border:1px solid #bfc6b8;border-radius:12px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:clamp(5px,1cqw,9px);box-shadow:0 5px 0 #bac4b6,0 8px 12px #0002} .pip{width:65%;aspect-ratio:1;border-radius:50%;background:#26382e;margin:auto}.pip.hidden{visibility:hidden}.die.rolling{animation:roll .85s ease-in-out}@keyframes roll{25%{transform:translateY(-18px) rotate(100deg)}65%{transform:translateY(-9px) rotate(280deg)}100%{transform:rotate(360deg)}} .dice-summary,.center-hint{font-size:clamp(9px,1.4cqw,13px);text-align:center}.center-primary{min-width:160px;padding:10px 20px}.center-end{background:#8b4b3b}.auction-box{background:#fffdf6;padding:8px;border-radius:8px;width:100%;text-align:center;color:#26382e}.auction-box h3{margin:0;font-size:14px}.auction-btns,.actions-row,.prop-btns{display:flex;gap:5px;flex-wrap:wrap}.sidebar{flex:1;min-width:0;max-width:420px;max-height:calc(100dvh - 16px);overflow:auto;display:flex;flex-direction:column;gap:10px;color:#222}.card{background:#f5f1e7;border-radius:10px;padding:12px}.card h4{margin:0 0 10px;color:#36513e;font-size:14px}.player-row,.prop-item{background:#fffdf6;border:1px solid #d6d8cc;border-radius:7px;padding:8px;margin-bottom:5px;display:flex;justify-content:space-between;align-items:center;gap:5px;font-size:13px}.player-row.active{border:2px solid #36513e}.player-badge-sm{display:inline-grid;place-items:center;font-size:24px;border:2px solid currentColor;border-radius:8px;background:white;padding:3px}.prop-item{flex-wrap:wrap}.prop-btns button{font-size:11px;padding:5px}.sidebar #btnRoll,.sidebar #btnEnd{display:none} #logs{max-height:180px;overflow:auto;font-size:12px;line-height:1.5;background:#fffdf6;padding:8px}.trade-banner{background:#eee3c9;padding:8px;border-radius:6px}.connection-banner{display:none;position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:4000;background:#26382e;padding:10px;border-radius:8px}.connection-banner.show{display:block} #eventOverlay{display:none} #propertyHover{position:fixed;z-index:3000;pointer-events:none;width:min(300px,92vw);background:#fffdf6;color:#222;border:1px solid #a6afa1;border-radius:10px;padding:14px;box-shadow:0 8px 30px #0006;font-size:13px} #propertyHover[hidden]{display:none} #propertyHover strong{font-size:17px} #propertyHover table{width:100%;border-collapse:collapse;margin-top:8px} #propertyHover td{padding:5px;border-bottom:1px solid #dedfd4} #propertyHover tr:nth-child(even){background:#edf0e7} #propertyHover td:last-child{text-align:right;font-weight:750} .moving-piece{position:fixed!important;z-index:2000;pointer-events:none;transition:left .13s ease,top .13s ease;width:40px;height:40px;font-size:28px}.movement-lock{pointer-events:none} @media(max-width:850px){#game{flex-direction:column;align-items:center}.board-grid{width:min(calc(100vw - 16px),calc(100dvh - 16px))}.sidebar{width:100%;max-width:none;max-height:none}} 
+
+#game{width:100%;display:none;justify-content:center}.board-grid{width:min(calc(100dvh - 16px),calc(100vw - 16px));background:#777b70;gap:2px}.center-panel{background:radial-gradient(ellipse at 50% 20%,#383e38,#171b19 75%);color:#f6f0df;justify-content:flex-start;padding:1.4cqw;gap:.7cqw;position:relative}.center-brand{font-size:4.7cqw;color:#fff4db;letter-spacing:-.04em}.center-brand small{color:#d1b675}.center-action-message{background:#303730;color:#fff5e3;padding:.7cqw}.center-hint{display:none}.dice-stage{gap:.5cqw}.die{width:5.8cqw;height:5.8cqw}.center-primary{padding:.6cqw 1.5cqw;min-width:0}.sidebar{width:100%;max-width:none;min-height:0;max-height:none;flex:1;overflow:auto;gap:4px}.sidebar>.card{padding:5px;background:#f5f0e5;color:#202523;margin:0}.sidebar>.card[hidden]{display:none!important}.sidebar h4{margin:2px 0;font-size:1.5cqw}.sidebar #playersList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}.player-row{font-size:1.45cqw;padding:3px;margin:0;position:relative}.player-badge-sm{font-size:2.4cqw;padding:1px}.sidebar button{font-size:1.5cqw;padding:4px}.dock-nav{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}.dock-nav button{background:#343d35;color:#f5e9d1;border:1px solid #827552;font-size:1.5cqw;padding:4px 7px}.money-delta{position:absolute;right:4px;top:0;font-size:2.2cqw;animation:moneyfloat 2.5s forwards;z-index:5;background:#fff;padding:2px;border-radius:4px}.gain{color:#087b38}.loss{color:#b72c32}@keyframes moneyfloat{0%{opacity:0;transform:translateY(8px)}15%,65%{opacity:1}100%{opacity:0;transform:translateY(-20px)}}.chance-card{width:100%;background:#f4e7ca;color:#29241d;border:2px solid #ad8c4c;border-radius:8px;text-align:center;padding:.7cqw;display:grid;grid-template-columns:7cqw 1fr;gap:3px;align-items:center;font-size:1.65cqw;animation:cardin .45s ease-out}.chance-art{grid-row:span 3;font-size:4.5cqw;background:#e2d0a6;border-radius:6px;padding:4px}.chance-card strong{letter-spacing:.08em;text-transform:uppercase}.chance-card b{color:#8e382c}@keyframes cardin{from{opacity:0;transform:translateY(-8px) scale(.95)}to{opacity:1;transform:none}}.tile{background:#f7f2e5}.tile-special{background:#e8e9dc}.active-piece{animation:activepulse 1.5s infinite}@keyframes activepulse{50%{box-shadow:0 0 0 4px #d6b66b}}.no-motion *{animation:none!important;transition:none!important}.tile .tokens{position:relative;z-index:4}.piece-token{width:4.5cqw;height:4.5cqw;font-size:3.1cqw}.moving-piece{width:40px;height:40px;font-size:28px}.center-panel .auction-box{font-size:1.5cqw}.center-panel .auction-box h3{font-size:1.7cqw;margin:0}
 </style>
 </head>
 <body>
@@ -27,14 +29,14 @@
 
     <div class="piece-picker-label">Избери фигурка:</div>
     <div class="piece-picker" id="piecePicker">
-      <button type="button" class="piece-option selected" data-piece="🚗" onclick="pickPiece('🚗')">
-        <span class="icon">🚗</span><span>Кола</span>
+      <button type="button" class="piece-option selected" data-piece="🥷" onclick="pickPiece('🥷')">
+        <span class="icon">🥷</span><span>Бандита</span>
       </button>
-      <button type="button" class="piece-option" data-piece="🎩" onclick="pickPiece('🎩')">
-        <span class="icon">🎩</span><span>Цилиндър</span>
+      <button type="button" class="piece-option" data-piece="🕶️" onclick="pickPiece('🕶️')">
+        <span class="icon">🕶️</span><span>Мутрата</span>
       </button>
-      <button type="button" class="piece-option" data-piece="🐕" onclick="pickPiece('🐕')">
-        <span class="icon">🐕</span><span>Куче</span>
+      <button type="button" class="piece-option" data-piece="💀" onclick="pickPiece('💀')">
+        <span class="icon">💀</span><span>Психото</span>
       </button>
       <button type="button" class="piece-option" data-piece="👑" onclick="pickPiece('👑')">
         <span class="icon">👑</span><span>Корона</span>
@@ -97,7 +99,7 @@
   <script>
     const socket = io();
     let myId = "";
-    let selectedPiece = "🚗";
+    let selectedPiece = "🥷";
     let lastSeenRollSeq = 0;
     let shouldAnimateRoll = false;
     let lastLogCount = 0;
@@ -106,7 +108,14 @@
     let sessionRoom = "";
     let sessionName = "";
     let lastPositions = {};
-    let moveGeneration=0;
+    let moveGeneration=0, previousMoney={}, dockTab=0, soundOn=localStorage.getItem('thugSound')==='1', motionOn=localStorage.getItem('thugMotion')!=='0', audio;
+    function setDock(n,keep=false){dockTab=keep?n:(dockTab===n?0:n);document.querySelectorAll('.sidebar > .card').forEach((el,i)=>el.hidden=i!==0&&i!==dockTab);}
+    function toggleSound(){soundOn=!soundOn;localStorage.setItem('thugSound',soundOn?'1':'0');if(soundOn){audio ||= new (window.AudioContext||window.webkitAudioContext)();audio.resume();playTone('gain');}document.querySelector('.dock-nav button:nth-child(4)').textContent=soundOn?'🔊':'🔇';}
+    function toggleMotion(){motionOn=!motionOn;localStorage.setItem('thugMotion',motionOn?'1':'0');document.body.classList.toggle('no-motion',!motionOn);document.querySelector('.dock-nav button:nth-child(5)').textContent=motionOn?'✨':'⏸';}
+    document.body.classList.toggle('no-motion',!motionOn);
+    function playTone(kind){if(!soundOn)return;try{audio ||= new (window.AudioContext||window.webkitAudioContext)();if(audio.state!=='running')return;const o=audio.createOscillator(),g=audio.createGain(),now=audio.currentTime;o.type=kind==='roll'?'triangle':'sine';o.frequency.setValueAtTime(({roll:140,step:240,gain:720,loss:180,card:480})[kind]||300,now);o.frequency.exponentialRampToValueAtTime(kind==='gain'?1100:100,now+.12);g.gain.setValueAtTime(.055,now);g.gain.exponentialRampToValueAtTime(.001,now+.16);o.connect(g);g.connect(audio.destination);o.start();o.stop(now+.17);}catch{}}
+    async function fullScreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{showEvent(['Целият екран не се поддържа от този браузър.']);}}
+
     function propertyHover(tile, event) {
       const box=document.getElementById('propertyHover'); box.replaceChildren();
       const heading=document.createElement('strong'); heading.textContent=(tile.icon ? tile.icon + " " : "")+tile.name; box.append(heading);
@@ -124,13 +133,13 @@
     async function animatePath(room, roll, previous){
       const generation=++moveGeneration; const grid=document.getElementById('boardGrid');
       document.querySelectorAll('.moving-piece').forEach(e=>e.remove());grid.classList.remove('movement-lock');
-      if(!roll?.path?.length || previous[roll.playerId]===undefined || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+      if(!roll?.path?.length || previous[roll.playerId]===undefined || (!motionOn || matchMedia('(prefers-reduced-motion: reduce)').matches))return;
       const token=[...grid.querySelectorAll('.piece-token')].find(e=>e.dataset.player===roll.playerId);if(!token)return;
       const clone=token.cloneNode(true);clone.classList.add('moving-piece');document.body.append(clone);token.style.visibility='hidden';grid.classList.add('movement-lock');
       const sidebar=document.querySelector('.sidebar');sidebar.inert=true;
       const place=pos=>{const el=grid.querySelector(`[data-tile="${pos}"]`);if(!el)return;const r=el.getBoundingClientRect();clone.style.left=(r.left+(r.width-clone.offsetWidth)/2)+'px';clone.style.top=(r.top+(r.height-clone.offsetHeight)/2)+'px';};
       const wait=ms=>new Promise(r=>setTimeout(r,ms));place(previous[roll.playerId]);await wait(850);
-      for(const step of roll.path){if(generation!==moveGeneration)break;place(step.pos);await wait(step.jump?260:145);}
+      for(const step of roll.path){if(generation!==moveGeneration)break;place(step.pos);playTone("step");await wait(step.jump?260:145);}
       clone.remove();if(generation===moveGeneration){token.style.visibility='';grid.classList.remove('movement-lock');sidebar.inert=false;}
     }
 
@@ -157,7 +166,7 @@
       // Събитията вече се показват в центъра на дъската, без блокиращ popup.
     }
 
-    const PIECE_COLORS = { "🚗": "#e74c3c", "🎩": "#3498db", "🐕": "#2ecc71", "👑": "#f39c12" };
+    const PIECE_COLORS = { "🥷": "#e74c3c", "🕶️": "#3498db", "💀": "#2ecc71", "👑": "#f39c12" };
     function pickPiece(piece) {
       selectedPiece = piece;
       document.querySelectorAll("#piecePicker .piece-option").forEach(btn => {
@@ -304,7 +313,7 @@
       document.getElementById("turnLabel").innerText = currentPlayer ? `${currentPlayer.piece} ${currentPlayer.name}` : "-";
 
       const grid = document.getElementById("boardGrid");
-      grid.innerHTML = "";
+      const dock=document.querySelector(".sidebar"); document.getElementById("game").append(dock); grid.innerHTML = "";
       moveGeneration++; document.querySelectorAll(".moving-piece").forEach(e=>e.remove()); grid.classList.remove("movement-lock"); document.querySelector(".sidebar").inert=false; document.getElementById("propertyHover").hidden=true;
 
       const center = document.createElement("div");
@@ -380,6 +389,11 @@
         </div>
       `;
       grid.appendChild(center);
+      center.insertAdjacentHTML('beforeend', `<nav class="dock-nav"><button onclick="setDock(1)">▤ Имоти</button><button onclick="setDock(2)">⇄ Сделки</button><button onclick="setDock(3)">☷ История</button><button onclick="toggleSound()">${soundOn?'🔊':'🔇'}</button><button onclick="toggleMotion()">${motionOn?'✨':'⏸'}</button><button onclick="fullScreen()">⛶</button></nav>`);
+      center.append(dock); setDock(dockTab,true);
+      if(room.winner) {const win=document.createElement('div');win.className='chance-card';win.textContent='👑 Кварталния бос: '+room.winner;center.prepend(win);}
+      if(room.lastCard && room.lastCard.seq===seq){const c=room.lastCard;const el=document.createElement('article');el.className='chance-card';const art=document.createElement('div');art.className='chance-art';art.textContent=c.icon;const title=document.createElement('strong');title.textContent=c.title;const body=document.createElement('div');body.textContent=c.text;const amount=document.createElement('b');amount.textContent=c.amount==null?'':`${c.amount>0?'+':''}${c.amount} €`;el.append(art,title,body,amount);center.querySelector('.dice-stage').prepend(el);if(shouldAnimateRoll) playTone('card');}
+      if(shouldAnimateRoll)playTone('roll');
 
       room.board.forEach(tile => {
         const pos = indexToGridPos(tile.id);
@@ -431,7 +445,7 @@
       const playersList = document.getElementById("playersList");
       playersList.innerHTML = "";
       room.players.forEach((p, idx) => {
-        const isTurn = idx === room.turnIndex;
+        const isTurn = idx === room.turnIndex; const delta=previousMoney[p.id]===undefined?0:p.money-previousMoney[p.id]; if(delta)playTone(delta>0?"gain":"loss");
         playersList.innerHTML += `
           <div class="player-row ${isTurn ? "active" : ""}">
             <span>
@@ -440,11 +454,12 @@
               ${p.inJail ? "⛓️" : ""} ${p.jailCards > 0 ? `🃏x${p.jailCards}` : ""}
               ${p.disconnected ? '<small style="color:#d99b8f;font-weight:700"> • OFFLINE</small>' : ""}
             </span>
-            <strong>${p.money}€</strong>
+            <strong>${p.money}€ ${delta?`<span class="money-delta ${delta>0?"gain":"loss"}">${delta>0?"+":""}${delta}€</span>`:""}</strong>
           </div>
         `;
       });
 
+      previousMoney=Object.fromEntries(room.players.map(p=>[p.id,p.money]));
       const isMyTurn = currentPlayer && currentPlayer.id === myId;
       const myTile = me ? room.board[me.pos] : null;
       const hasDecision = Boolean(isMyTurn && me && me.pendingBuyDecision && !room.auction);
