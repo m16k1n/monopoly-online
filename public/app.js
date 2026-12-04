@@ -36,7 +36,7 @@ function buildBoard(){
 const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 function renderBoard(){
   S.board.forEach(t=>{const d=$('#t'+t.id);
-    d.classList.toggle('owned',!!t.owner);d.style.setProperty('--oc',t.ownerColor||'');d.classList.toggle('mort',t.mortgaged);
+    d.classList.toggle('current',S.players[S.turnIndex]?.pos===t.id);d.classList.toggle('monopoly',!!t.owner&&t.type==='prop'&&S.board.filter(x=>x.type==='prop'&&x.group===t.group).every(x=>x.owner===t.owner));d.classList.toggle('owned',!!t.owner);d.style.setProperty('--oc',t.ownerColor||'');d.classList.toggle('mort',t.mortgaged);
     const h=d.querySelector('.hs');if(h)h.textContent=t.houses===5?'🏨':'🏠'.repeat(t.houses)});
   renderTokens();
 }
@@ -109,7 +109,7 @@ function renderActions(){
   A.innerHTML=h;A.querySelectorAll('button').forEach((b,i)=>b.onclick=binds[i]);syncDice();
   if(!busy)$('#hint').textContent=mine?'':cur?`На ход: ${cur.piece} ${cur.name}`:'';
 }
-function renderLog(){$('#log').innerHTML=S.logs.slice(-40).reverse().map(l=>`<div>${esc(l)}</div>`).join('')}
+function renderLog(){const l=$('#log');l.innerHTML=S.logs.slice(-40).map(x=>`<div>${esc(x)}</div>`).join('');l.scrollTop=l.scrollHeight}
 socket.on('hoodReaction',({playerId,emoji})=>{const el=$(`.mn[data-id="${playerId}"]`);const r=el?el.getBoundingClientRect():{left:innerWidth/2,top:innerHeight/2};
   const f=document.createElement('div');f.className='float';f.textContent=emoji;f.style.left=r.left+'px';f.style.top=r.top+'px';document.body.appendChild(f);setTimeout(()=>f.remove(),1600)});
 

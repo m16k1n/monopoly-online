@@ -14,14 +14,12 @@
 </div></div>
 <main id="game" hidden>
   <section id="boardwrap"><div id="board"><div id="center">
-    <div class="logo">MONOPOLY</div><div class="sub">THUG EDITION · СОФИЯ</div>
+    <div id="players"></div><div class="playzone"><div class="brandzone"><div class="logo">MONOPOLY</div><div class="sub">THUG EDITION · СОФИЯ</div>
     <div id="dice" role="button" tabindex="0" aria-label="Хвърли заровете" aria-disabled="true"><div class="die"><div class="cube"></div></div><div class="die"><div class="cube"></div></div></div>
-    <div id="hint"></div><div id="cardbox" hidden></div>
-  </div></div></section>
-  <aside id="side"><div id="players"></div><div id="actions"></div>
+    <div id="hint"></div></div><div id="side"><div id="actions"></div><div id="log"></div></div></div><div id="cardbox" hidden></div>
     <div id="tools"><button data-t="props">🏠 Имоти</button><button data-t="trade">🤝 Сделки</button>
       <button id="fullscreen" type="button" title="Цял екран" aria-label="Цял екран">⛶</button><button data-t="bank" class="danger">☠️ Фалит</button></div>
-    <div id="react"></div><div id="log"></div></aside>
+    <div id="react"></div></div></div></section>
 </main>
 <div id="modal" hidden></div><div id="toast"></div>
 <script src="/socket.io/socket.io.js"></script><script src="app.js"></script></body></html>
