@@ -5,7 +5,7 @@ const PIECES=['🥷','🕶️','💀','👑'];
 const ICON={start:'➡️',chance:'❓',chest:'📦',tax:'💸',jail_visit:'⛓️',parking:'🏚️',go_to_jail:'🚔',utility:'💡'};
 const ANG={1:[0,0],2:[0,-90],3:[-90,0],4:[90,0],5:[0,90],6:[0,180]};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-let S=null,me=null,piece=PIECES[0],shown={},lastSeq=-1,cardSeen=-1,busy=false,spin=0,modalFn=null,shownMoney={};
+let rollQueue=[], S=null,me=null,piece=PIECES[0],shown={},lastSeq=-1,cardSeen=-1,busy=false,spin=0,modalFn=null,shownMoney={};
 
 /* ---------- вход ---------- */
 $('#name').value=localStorage.mn||'';$('#room').value=localStorage.mr||'';
@@ -36,7 +36,7 @@ function buildBoard(){
 const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 function renderBoard(){
   S.board.forEach(t=>{const d=$('#t'+t.id);
-    d.classList.toggle('current',S.players[S.turnIndex]?.pos===t.id);d.classList.toggle('monopoly',!!t.owner&&t.type==='prop'&&S.board.filter(x=>x.type==='prop'&&x.group===t.group).every(x=>x.owner===t.owner));d.classList.toggle('owned',!!t.owner);d.style.setProperty('--oc',t.ownerColor||'');d.classList.toggle('mort',t.mortgaged);
+    d.classList.toggle('current',(shown[S.players[S.turnIndex]?.id]??S.players[S.turnIndex]?.pos)===t.id);d.classList.toggle('monopoly',!!t.owner&&t.type==='prop'&&S.board.filter(x=>x.type==='prop'&&x.group===t.group).every(x=>x.owner===t.owner));d.classList.toggle('owned',!!t.owner);d.style.setProperty('--oc',t.ownerColor||'');d.classList.toggle('mort',t.mortgaged);
     const tag=d.querySelector('.owner-tag');tag.hidden=!t.owner;tag.textContent=t.owner?(t.ownerPiece||'')+' '+(t.ownerName||''): '';tag.title=t.ownerName||'';
     const h=d.querySelector('.hs');if(h)h.textContent=t.houses===5?'🏨':'🏠'.repeat(t.houses)});
   renderTokens();
@@ -53,9 +53,9 @@ function setDice(vals,animate){
     if(animate)spin+=720;c.style.transition=animate?'':'none';
     c.style.transform=`rotateX(${x+spin}deg) rotateY(${y+spin}deg)`})}
 async function animateRoll(r){
-  busy=true;$('#hint').textContent='🎲 Зарът се върти...';setDice(r.dice,true);await sleep(1200);
-  for(const st of r.path||[]){shown[r.playerId]=st.pos;renderTokens();await sleep(st.jump?400:170)}
-  delete shown[r.playerId];busy=false;renderAll();
+  busy=true;shown[r.playerId]=r.from;renderTokens();$('#hint').textContent='🎲 Зарът се върти...';setDice(r.dice,true);await sleep(1200);
+  for(const st of r.path||[]){shown[r.playerId]=st.pos;renderBoard();await sleep(st.jump?400:220)}
+  delete shown[r.playerId];busy=false;if(rollQueue.length){animateRoll(rollQueue.shift());}renderAll();
 }
 function showCard(){
   const c=S.lastCard;if(busy||!c||c.seq!==S.rollSeq||c.seq===cardSeen)return;cardSeen=c.seq;
@@ -63,10 +63,10 @@ function showCard(){
   clearTimeout(b.h);b.h=setTimeout(()=>b.hidden=true,5500);b.onclick=()=>b.hidden=true;
 }
 socket.on('updateState',s=>{
-  const first=!S;S=s;me=s.players.find(p=>p.id===socket.id);
+  const previous=S;const first=!S;S=s;me=s.players.find(p=>p.id===socket.id);
   if(first){buildBoard();lastSeq=s.lastRoll?.seq??0;cardSeen=s.lastCard?.seq??-1;if(s.lastRoll)setDice(s.lastRoll.dice,false)}
   const r=s.lastRoll;
-  if(r&&r.seq>lastSeq){rollPending=false;clearTimeout(rollTimer);lastSeq=r.seq;animateRoll(r)}
+  if(r&&r.seq>lastSeq){rollPending=false;clearTimeout(rollTimer);lastSeq=r.seq;const move={...r,from:r.from??previous?.players.find(p=>p.id===r.playerId)?.pos??s.players.find(p=>p.id===r.playerId)?.pos};if(busy)rollQueue.push(move);else animateRoll(move)}
   renderAll();
 });
 function renderAll(){renderBoard();renderPlayers();renderActions();renderLog();showCard();if(modalFn&&!$('#modal').hidden)modalFn()}
@@ -94,7 +94,7 @@ const E=(ev,...a)=>ev==='rollDice'?requestRoll:()=>socket.emit(ev,...a);
 function renderActions(){
   const A=$('#actions'),cur=S.players[S.turnIndex],mine=cur&&cur.id===socket.id,a=S.auction,tr=S.pendingTrade;let h='',binds=[];
   const btn=(label,ev,args=[],cls='',dis=false)=>{binds.push(E(ev,...args));return `<button ${ev==='rollDice'?'data-roll':''} class="${cls}" ${dis?'disabled':''}>${label}</button>`};
-  if(a){const inn=me&&a.activeBidders.includes(me.id);
+  if(busy){h='<h4>🎲 Изчакване на движението…</h4>';}else if(a){const inn=me&&a.activeBidders.includes(me.id);
     h=`<h4>🔨 Търг: ${esc(a.tileName)}</h4><div class="muted">Най-висока оферта: ${a.highestBid?a.highestBid+'€ — '+esc(a.highestBidderName):'няма'}</div>`+
       (inn?`<div class="row">${[10,50,100].map(n=>btn('+'+n+'€','placeBid',[n],'gold')).join('')}${btn('Пас','passAuction',[],'',a.highestBidderId===me.id)}</div>`:'<div class="muted">Ти не участваш в търга.</div>');
   }else if(tr){

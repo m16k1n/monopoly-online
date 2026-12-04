@@ -103,3 +103,10 @@ body{background:var(--bg)} input,select{background:#fffdf7} .card{box-shadow:0 1
 .tile.north .tokens{bottom:calc(var(--band) + 1px)}.tile.west .tokens{right:var(--band)}.tile.east .tokens{left:var(--band)}.tile.south .hs{top:calc(var(--band) + 1px)}
 .tile.current{outline:2px dashed #88611e;outline-offset:-5px}.tile.current.owned{background:color-mix(in srgb,var(--oc) 18%,#fff9e3)}
 @media(max-aspect-ratio:1/1){.tile{--band:6px}.owner-tag{font-size:6px;padding:0 2px}}
+
+/* V3: muted sage tabletop, solid ownership, independent group bands. */
+:root{--bg:#c8cec2;--panel:#e7ebe1;--conc:#dce2d6;--line:#aeb9a8;--text:#253229;--mut:#526354;--gold:#795c28;--gold2:#694e20}
+#board{background:#a5b09f;box-shadow:0 0 0 2px #899984}#center{background:radial-gradient(ellipse at 40% 40%,#e6eadf,#cbd5c5)}
+.tile{background:#e2e7db;--band:clamp(12px,1.65vh,20px)}.tile:hover{background:#edf0e7}.tile.corner{background:#d0d9c9}.tile .pr{color:#634b25}#log{background:#e1e7db;color:#435344}#log div{border-color:#c5d0c0}
+.tile.owned,.tile.current.owned,.tile.monopoly,.tile.owned:hover{background:var(--oc);color:#18221b;box-shadow:inset 0 0 0 3px #25322999}.tile.owned .pr{color:#18221b}.tile.owned .nm,.tile.owned .pr{font-weight:850}.tile.owned .owner-tag{background:#26332b;color:#fff;text-shadow:none}.tile.monopoly{box-shadow:inset 0 0 0 4px #624915,inset 0 0 0 6px #f4d38b}.tile.mort{opacity:1;filter:none}.tile.mort .owner-tag::after{content:' · ИП.'}.tile.current{outline:2px dashed #26332b;outline-offset:-4px}.tile .strip{border:1px solid #26332b66;z-index:1}.tokens{z-index:2;pointer-events:none}.tok{animation:pop .22s}.tile.owned .hs{z-index:2}.tile.owned .owner-tag{max-width:85%}
+@media(max-aspect-ratio:1/1){.tile{--band:6px}}
