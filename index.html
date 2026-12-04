@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="UTF-8">
+  <title>Монополи Мултиплейър – Пълна версия</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: 'Segoe UI', sans-serif; background: #141a1f; color: #f5f6fa; margin: 0; padding: 14px; }
+    #login { max-width: 400px; margin: 70px auto; background: #1f2833; padding: 28px; border-radius: 12px; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+    input, select, button { padding: 9px 12px; margin: 4px 0; border-radius: 6px; border: none; font-size: 14px; }
+    input, select { background: #141a1f; color: #fff; border: 1px solid #354252; width: 100%; }
+    button { background: #00a8ff; color: #fff; font-weight: 600; cursor: pointer; transition: 0.15s; }
+    button:hover:not(:disabled) { filter: brightness(1.1); }
+    button:disabled { background: #4b5563; cursor: not-allowed; opacity: 0.7; }
+    button.danger { background: #e74c3c; }
+    button.success { background: #2ecc71; color: #111; }
+    button.warn { background: #f39c12; color: #111; }
+
+    #game { display: none; max-width: 1440px; margin: 0 auto; gap: 16px; align-items: flex-start; }
+    .board-grid { display: grid; grid-template-columns: repeat(11, minmax(86px, 1fr)); gap: 4px; flex: 2.3; background: #0d1216; padding: 8px; border-radius: 10px; }
+    .tile { background: #1f2833; border-radius: 5px; padding: 5px; min-height: 78px; display: flex; flex-direction: column; justify-content: space-between; border: 2px solid #2c3a47; font-size: 11px; position: relative; }
+    .tile.selected { outline: 2px solid #fbc531; }
+    .tile.mortgaged { opacity: 0.55; }
+    .bar { height: 7px; border-radius: 3px; margin-bottom: 3px; }
+    .tile-name { font-weight: 700; line-height: 1.15; }
+    .tile-meta { font-size: 10px; color: #b2bec3; }
+    .buildings { font-size: 11px; letter-spacing: 1px; }
+    .tokens { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
+    .token { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #fff; }
+    .center-panel { grid-column: 2 / 11; grid-row: 2 / 11; background: #18222d; border-radius: 8px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; }
+
+    .sidebar { flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 340px; }
+    .card { background: #1f2833; padding: 14px; border-radius: 10px; }
+    .card h4 { margin: 0 0 8px 0; font-size: 14px; color: #fbc531; }
+    .player-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 9px; border-radius: 6px; background: #141a1f; margin-bottom: 6px; font-size: 13px; }
+    .player-row.active { border: 1.5px solid #fbc531; }
+    .actions-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .actions-row button { flex: 1 1 auto; }
+    .prop-item { display: flex; justify-content: space-between; align-items: center; gap: 6px; background: #141a1f; padding: 6px 8px; border-radius: 6px; margin-bottom: 5px; font-size: 12px; }
+    .prop-btns { display: flex; gap: 4px; }
+    .prop-btns button { padding: 4px 7px; font-size: 11px; margin: 0; }
+    #logs { background: #10161c; padding: 8px; border-radius: 6px; height: 150px; overflow-y: auto; font-size: 12px; line-height: 1.4; }
+    .trade-banner { background: #2c2106; border: 1px solid #f39c12; padding: 10px; border-radius: 8px; margin-bottom: 8px; font-size: 12px; }
+  </style>
+</head>
+<body>
+
+  <div id="login">
+    <h2>🎲 Монополи Онлайн</h2>
+    <input id="playerName" placeholder="Твоето име">
+    <input id="roomId" placeholder="Код на стая (напр. sofia4)">
+    <button style="width:100%; margin-top:10px;" onclick="join()">Влез в играта</button>
+  </div>
+
+  <div id="game">
+    <div class="board-grid" id="boardGrid"></div>
+
+    <div class="sidebar">
+      <div class="card">
+        <h4>Стая: <span id="roomLabel"></span> | Ход: <span id="turnLabel">-</span></h4>
+        <div id="playersList"></div>
+        <div class="actions-row">
+          <button id="btnRoll" onclick="socket.emit('rollDice')">🎲 Хвърли зарове</button>
+          <button id="btnBuy" onclick="socket.emit('buyProperty')">🏠 Купи</button>
+          <button id="btnEnd" onclick="socket.emit('endTurn')">⏭️ Край на хода</button>
+        </div>
+        <div class="actions-row" style="margin-top:6px;">
+          <button id="btnJailFine" class="warn" onclick="socket.emit('payJailFine')">💶 Глоба 50€ (Затвор)</button>
+          <button id="btnJailCard" class="success" onclick="socket.emit('useJailCard')">🃏 Карта затвор</button>
+          <button class="danger" onclick="socket.emit('declareBankruptcy')">💀 Фалит</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h4>🏗️ Моите имоти (Къщи / Хотели / Ипотека)</h4>
+        <div id="myPropsList">Нямаш придобита собственост.</div>
+      </div>
+
+      <div class="card">
+        <h4>🤝 Търговия между играчи</h4>
+        <div id="tradeIncoming"></div>
+        <label style="font-size:12px;">Партньор:</label>
+        <select id="tradeTarget"></select>
+        <label style="font-size:12px;">Ти даваш имот:</label>
+        <select id="tradeOfferTile"></select>
+        <label style="font-size:12px;">Ти даваш пари (€):</label>
+        <input type="number" id="tradeOfferCash" min="0" value="0">
+        <label style="font-size:12px;">Искаш имот:</label>
+        <select id="tradeReqTile"></select>
+        <label style="font-size:12px;">Искаш пари (€):</label>
+        <input type="number" id="tradeReqCash" min="0" value="0">
+        <button style="width:100%; margin-top:6px;" onclick="sendTrade()">Изпрати предложение</button>
+      </div>
+
+      <div class="card">
+        <h4>📜 Дневник на играта</h4>
+        <div id="logs"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let myId = "";
+    let latestRoom = null;
+
+    socket.on("connect", () => { myId = socket.id; });
+    socket.on("errorMsg", msg => alert(msg));
+
+    function join() {
+      socket.emit("joinRoom", {
+        playerName: document.getElementById("playerName").value,
+        roomId: document.getElementById("roomId").value
+      });
+    }
+
+    // Преобразува индекс 0..39 по периметъра на 11x11 дъска (row 1..11, col 1..11)
+    function indexToGridPos(idx) {
+      if (idx <= 10) return { row: 11, col: 11 - idx };         // Долен ред: 0 (долу вдясно) -> 10 (долу вляво)
+      if (idx <= 20) return { row: 11 - (idx - 10), col: 1 };  // Ляв стълб: 11 -> 20 (горе вляво)
+      if (idx <= 30) return { row: 1, col: 1 + (idx - 20) };    // Горен ред: 21 -> 30 (горе вдясно)
+      return { row: 1 + (idx - 30), col: 11 };                 // Десен стълб: 31 -> 39
+    }
+
+    function sendTrade() {
+      socket.emit("proposeTrade", {
+        toPlayerId: document.getElementById("tradeTarget").value,
+        offeredTileId: document.getElementById("tradeOfferTile").value,
+        requestedTileId: document.getElementById("tradeReqTile").value,
+        offeredCash: document.getElementById("tradeOfferCash").value,
+        requestedCash: document.getElementById("tradeReqCash").value
+      });
+    }
+
+    socket.on("updateState", (room) => {
+      latestRoom = room;
+      document.getElementById("login").style.display = "none";
+      document.getElementById("game").style.display = "flex";
+      document.getElementById("roomLabel").innerText = room.id;
+
+      const currentPlayer = room.players[room.turnIndex];
+      const me = room.players.find(p => p.id === myId);
+      document.getElementById("turnLabel").innerText = currentPlayer ? currentPlayer.name : "-";
+
+      // 1. Дъска 11x11
+      const grid = document.getElementById("boardGrid");
+      grid.innerHTML = "";
+
+      const center = document.createElement("div");
+      center.className = "center-panel";
+      const d = currentPlayer ? currentPlayer.lastDice : [1, 1];
+      center.innerHTML = `
+        <div>
+          <h3 style="margin:0 0 6px 0;">🎲 Зарове: ${d[0]} + ${d[1]} = ${d[0] + d[1]}</h3>
+          <div style="font-size:12px; color:#b2bec3;">
+            • Пълна цветова група позволява строеж на къщи (1–4) и хотел (5) и удвоява базовия наем.<br>
+            • Чифт (двойни зарове) дава допълнителен хвърляне; 3 поредни чифта пращат в затвора.
+          </div>
+        </div>
+        <div style="font-size:12px; color:#fbc531;">
+          Активен ход: <strong>${currentPlayer ? currentPlayer.name : "-"}</strong>
+        </div>
+      `;
+      grid.appendChild(center);
+
+      room.board.forEach(tile => {
+        const pos = indexToGridPos(tile.id);
+        const div = document.createElement("div");
+        div.className = `tile ${tile.mortgaged ? "mortgaged" : ""}`;
+        div.style.gridRow = pos.row;
+        div.style.gridColumn = pos.col;
+        if (tile.ownerColor) div.style.borderColor = tile.ownerColor;
+
+        const playersHere = room.players.filter(p => p.pos === tile.id);
+        const tokensHtml = playersHere.map(p => `<div class="token" style="background:${p.color}" title="${p.name}"></div>`).join("");
+
+        let bldgText = "";
+        if (tile.houses === 5) bldgText = "🏨 ХОТЕЛ";
+        else if (tile.houses > 0) bldgText = "🏠".repeat(tile.houses);
+
+        div.innerHTML = `
+          <div>
+            ${tile.color ? `<div class="bar" style="background:${tile.color}"></div>` : ""}
+            <div class="tile-name">${tile.name}</div>
+            <div class="buildings">${bldgText}</div>
+          </div>
+          <div>
+            <div class="tile-meta">${tile.price ? `${tile.price}€` : ""}${tile.mortgaged ? " [ИПОТЕКА]" : ""}</div>
+            <div class="tokens">${tokensHtml}</div>
+          </div>
+        `;
+        grid.appendChild(div);
+      });
+
+      // 2. Играчи
+      const playersList = document.getElementById("playersList");
+      playersList.innerHTML = "";
+      room.players.forEach((p, idx) => {
+        const isTurn = idx === room.turnIndex;
+        playersList.innerHTML += `
+          <div class="player-row ${isTurn ? "active" : ""}">
+            <span>
+              <strong style="color:${p.color}">●</strong> ${p.name} ${p.id === myId ? "(Ти)" : ""}
+              ${p.inJail ? "⛓️" : ""} ${p.jailCards > 0 ? `🃏x${p.jailCards}` : ""}
+            </span>
+            <strong>${p.money}€</strong>
+          </div>
+        `;
+      });
+
+      // 3. Бутони за ход и затвор
+      const isMyTurn = currentPlayer && currentPlayer.id === myId;
+      const myTile = me ? room.board[me.pos] : null;
+      const canBuy = isMyTurn && me && myTile &&
+        ["prop", "railroad", "utility"].includes(myTile.type) &&
+        !myTile.owner && me.money >= myTile.price;
+
+      document.getElementById("btnRoll").disabled = !isMyTurn || me.hasRolled || Boolean(room.pendingTrade);
+      document.getElementById("btnBuy").disabled = !canBuy;
+      document.getElementById("btnEnd").disabled = !isMyTurn || (!me.hasRolled && !me.inJail) || me.money < 0 || Boolean(room.pendingTrade);
+      document.getElementById("btnJailFine").disabled = !(isMyTurn && me.inJail && me.money >= 50);
+      document.getElementById("btnJailCard").disabled = !(isMyTurn && me.inJail && me.jailCards > 0);
+
+      // 4. Моите имоти – строеж и ипотека
+      const myPropsEl = document.getElementById("myPropsList");
+      const myProps = room.board.filter(t => t.owner === myId);
+      if (myProps.length === 0) {
+        myPropsEl.innerHTML = "Нямаш придобита собственост.";
+      } else {
+        myPropsEl.innerHTML = "";
+        myProps.forEach(t => {
+          const canBuild = t.type === "prop" && !t.mortgaged && t.houses < 5 &&
+            room.board.filter(x => x.group === t.group).every(x => x.owner === myId);
+          const canSellBldg = t.type === "prop" && t.houses > 0;
+          const statusLabel = t.mortgaged ? " (Ипотекиран)" : (t.houses === 5 ? " [Хотел]" : (t.houses > 0 ? ` [${t.houses} къщи]` : ""));
+
+          myPropsEl.innerHTML += `
+            <div class="prop-item">
+              <span><strong style="color:${t.color || "#fff"}">■</strong> ${t.name}${statusLabel}</span>
+              <div class="prop-btns">
+                ${t.type === "prop" ? `<button ${!canBuild ? "disabled" : ""} onclick="socket.emit('buildHouse', ${t.id})">+Сграда (${t.buildCost}€)</button>` : ""}
+                ${t.type === "prop" ? `<button class="warn" ${!canSellBldg ? "disabled" : ""} onclick="socket.emit('sellHouse', ${t.id})">-Сграда</button>` : ""}
+                <button class="danger" onclick="socket.emit('toggleMortgage', ${t.id})">${t.mortgaged ? "Откупи" : "Ипотека"}</button>
+              </div>
+            </div>
+          `;
+        });
+      }
+
+      // 5. Търговия – падащи менюта и входящо предложение
+      const targetSel = document.getElementById("tradeTarget");
+      const offerTileSel = document.getElementById("tradeOfferTile");
+      const reqTileSel = document.getElementById("tradeReqTile");
+
+      const others = room.players.filter(p => p.id !== myId);
+      targetSel.innerHTML = others.map(p => `<option value="${p.id}">${p.name}</option>`).join("");
+
+      offerTileSel.innerHTML = `<option value="">-- Без имот --</option>` +
+        myProps.filter(t => t.houses === 0).map(t => `<option value="${t.id}">${t.name}</option>`).join("");
+
+      const selectedTargetId = targetSel.value;
+      const targetProps = room.board.filter(t => t.owner === selectedTargetId && t.houses === 0);
+      reqTileSel.innerHTML = `<option value="">-- Без имот --</option>` +
+        targetProps.map(t => `<option value="${t.id}">${t.name}</option>`).join("");
+
+      const tradeBox = document.getElementById("tradeIncoming");
+      if (room.pendingTrade && room.pendingTrade.toId === myId) {
+        const tr = room.pendingTrade;
+        tradeBox.innerHTML = `
+          <div class="trade-banner">
+            <strong>${tr.fromName}</strong> ти предлага:<br>
+            Дава: <strong>${tr.offeredTileName || "няма имот"}</strong> + <strong>${tr.offeredCash}€</strong><br>
+            Иска: <strong>${tr.requestedTileName || "няма имот"}</strong> + <strong>${tr.requestedCash}€</strong>
+            <div style="margin-top:6px; display:flex; gap:6px;">
+              <button class="success" onclick="socket.emit('respondTrade', true)">Приеми</button>
+              <button class="danger" onclick="socket.emit('respondTrade', false)">Откажи</button>
+            </div>
+          </div>
+        `;
+      } else if (room.pendingTrade) {
+        tradeBox.innerHTML = `<div class="trade-banner">⏳ Чака се отговор за сделка между ${room.pendingTrade.fromName} и ${room.pendingTrade.toName}...</div>`;
+      } else {
+        tradeBox.innerHTML = "";
+      }
+
+      // 6. Дневник
+      const logsEl = document.getElementById("logs");
+      logsEl.innerHTML = room.logs.slice(-25).map(l => `<div>${l}</div>`).join("");
+      logsEl.scrollTop = logsEl.scrollHeight;
+    });
+  </script>
+</body>
+</html>
